@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>호호주주 스터디 노트</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root { --bg:#f3f4f1; --card:#fff; --soft:#f6f7f4; --line:#e4e6e0; --ink:#1d2129; --mute:#7a8089; --up:#e5383b; --down:#2f6fe4; --hl:#eaf0fb; --hlb:#9db8ee; --yel:#fff4c2; --acc:#1d2129; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:inherit; }
+  .wrap { max-width:1000px; margin:0 auto; padding:22px 18px 60px; }
+  header { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .eyebrow { font-size:11px; letter-spacing:.14em; color:var(--mute); font-weight:600; }
+  h1 { margin:4px 0 0; font-size:26px; letter-spacing:-.02em; }
+  h1 span { color:var(--mute); font-weight:500; font-size:18px; }
+  .stamp { font-size:13px; color:var(--mute); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .stamp button, .stamp select { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 10px; font:inherit; font-size:12px; cursor:pointer; color:var(--ink); }
+  .dot { width:7px; height:7px; border-radius:50%; background:#3bb273; display:inline-block; }
+  .dot.off { background:#d0a020; } .dot.past { background:#9aa0a8; }
+
+  .ticker { background:var(--card); border-radius:14px; padding:10px 12px; display:flex; gap:6px; align-items:center; overflow-x:auto; margin-bottom:12px; scrollbar-width:none; }
+  .ticker .lb { font-size:12px; font-weight:700; white-space:nowrap; padding-right:6px; }
+  .tk { display:flex; gap:6px; align-items:baseline; white-space:nowrap; font-size:13px; padding:4px 10px; border-radius:8px; background:var(--soft); text-decoration:none; }
+  .tk b { font-weight:600; } .tk i { font-style:normal; color:var(--mute); font-size:12px; }
+  .tk em { font-style:normal; color:#b3b8bf; font-size:11px; }
+
+  nav.tabs { display:flex; gap:4px; background:var(--card); border-radius:14px; padding:6px; margin-bottom:12px; position:sticky; top:0; z-index:5; box-shadow:0 1px 0 var(--line); }
+  nav.tabs button { flex:1; border:0; background:none; font:inherit; font-size:14px; font-weight:600; color:var(--mute); padding:10px 4px; border-radius:10px; cursor:pointer; }
+  nav.tabs button.on { background:var(--ink); color:#fff; }
+
+  .panel { background:var(--card); border-radius:16px; padding:18px; margin-bottom:12px; }
+  .panel h2 { font-size:16px; margin:0 0 2px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .panel h2 small { font-size:12px; color:var(--mute); font-weight:500; }
+  .gd { font-size:12px; color:var(--mute); margin-bottom:12px; }
+  .up { color:var(--up)!important; } .down { color:var(--down)!important; }
+  .num { font-variant-numeric:tabular-nums; }
+
+  /* 1분시황 */
+  .brief { list-style:none; margin:0; padding:0; }
+  .brief li { display:grid; grid-template-columns:86px 1fr; gap:10px; padding:12px 0; border-top:1px solid var(--line); font-size:15px; line-height:1.7; }
+  .brief li:first-child { border-top:0; }
+  .brief li > span { font-size:12px; font-weight:700; color:var(--mute); padding-top:3px; }
+  .flags { display:flex; gap:6px; flex-wrap:wrap; }
+  .flag { background:#fdecec; color:#b4262a; border-radius:8px; padding:4px 10px; font-size:13px; }
+  .flag.calm { background:var(--soft); color:var(--mute); }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+  @media (max-width:720px){ .kpis { grid-template-columns:repeat(2,1fr); } .brief li { grid-template-columns:1fr; gap:2px; } }
+  .kpi { background:var(--soft); border-radius:12px; padding:10px 12px; }
+  .kpi .n { font-size:12px; color:var(--mute); } .kpi .v { font-size:19px; font-weight:700; margin-top:3px; } .kpi .s { font-size:12px; margin-top:2px; }
+
+  /* 읽는 법 */
+  details.howto { background:#fbf7e6; border-radius:12px; padding:10px 14px; margin-top:12px; }
+  details.howto summary { cursor:pointer; font-size:13px; font-weight:700; }
+  details.howto dl { margin:8px 0 2px; font-size:14px; line-height:1.65; }
+  details.howto dt { font-weight:700; margin-top:8px; font-size:13px; }
+  details.howto dd { margin:2px 0 0; color:#3e434b; }
+  .memo label { font-size:12px; color:var(--mute); font-weight:600; display:flex; justify-content:space-between; margin-top:12px; }
+  .memo textarea { width:100%; min-height:70px; margin-top:6px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; font-size:14px; line-height:1.6; resize:vertical; background:#fffdf6; }
+
+  /* 수급 */
+  .seg { display:inline-flex; background:var(--soft); border-radius:9px; padding:3px; gap:2px; }
+  .seg button { border:0; background:none; font:inherit; font-size:12px; padding:5px 12px; border-radius:7px; cursor:pointer; color:var(--mute); font-weight:600; }
+  .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .chart svg { width:100%; height:200px; display:block; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--mute); margin:6px 0 2px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
+  .ftable { width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; }
+  .ftable th, .ftable td { padding:8px 6px; text-align:right; border-top:1px solid var(--line); }
+  .ftable th:first-child, .ftable td:first-child { text-align:left; color:var(--mute); font-weight:600; font-size:12px; }
+  .ftable thead th { border-top:0; font-size:12px; color:var(--mute); font-weight:600; }
+  .coup { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:6px; }
+  @media (max-width:720px){ .coup { grid-template-columns:repeat(2,1fr); } }
+  .coup div { background:var(--soft); border-radius:10px; padding:9px 12px; font-size:12px; color:var(--mute); }
+  .coup b { display:block; font-size:15px; color:var(--ink); margin-top:2px; }
+  .empty { font-size:13px; color:var(--mute); background:var(--soft); border-radius:10px; padding:14px; }
+
+  /* 테마 */
+  .themes { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  @media (max-width:720px){ .themes { grid-template-columns:1fr; } }
+  .th { background:var(--soft); border-radius:12px; padding:12px 14px; }
+  .th .hd { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .th .hd b { font-size:15px; } .th .rk { font-size:11px; font-weight:700; color:#fff; background:var(--ink); border-radius:6px; padding:2px 6px; margin-right:6px; }
+  .th .meta { font-size:12px; color:var(--mute); margin:4px 0 8px; }
+  .th ul { list-style:none; margin:0; padding:0; }
+  .th li { display:grid; grid-template-columns:1fr 70px 70px; gap:6px; font-size:13px; padding:4px 0; border-top:1px dashed var(--line); }
+  .th li a { text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .th li span { text-align:right; }
+  .vt { width:100%; border-collapse:collapse; font-size:13px; }
+  .vt th, .vt td { padding:7px 6px; border-top:1px solid var(--line); text-align:right; }
+  .vt th:nth-child(2), .vt td:nth-child(2) { text-align:left; }
+  .vt thead th { border-top:0; color:var(--mute); font-weight:600; font-size:12px; }
+  .vt tr.y td { background:var(--yel); }
+  .vt a { text-decoration:none; }
+
+  /* 매크로 카드 */
+  .grp { margin-bottom:18px; }
+  .grp h3 { font-size:15px; margin:0 0 2px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  @media (max-width:720px){ .grid { grid-template-columns:repeat(2,1fr); } }
+  .card { background:var(--soft); border:1px solid transparent; border-radius:12px; padding:12px 14px; cursor:pointer; text-align:left; font:inherit; color:inherit; min-height:84px; }
+  .card:hover { border-color:var(--line); }
+  .card.hl { background:var(--hl); border-color:var(--hlb); }
+  .card.on { border-color:var(--acc); }
+  .card .nm { font-size:12px; color:#555b64; display:flex; justify-content:space-between; gap:6px; }
+  .card .nm i { font-style:normal; color:#b3b8bf; font-size:11px; }
+  .card .v { font-size:19px; font-weight:700; margin-top:5px; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+  .card .s { font-size:12px; margin-top:3px; color:var(--mute); font-variant-numeric:tabular-nums; }
+  .detail { grid-column:1/-1; background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 18px 14px; }
+  .detail .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .detail h4 { margin:0; font-size:18px; }
+  .detail .sub { font-size:12px; color:var(--mute); margin-top:2px; }
+  .detail .x { border:0; background:var(--soft); border-radius:8px; padding:6px 10px; cursor:pointer; font:inherit; font-size:12px; }
+  .spark { margin:12px 0 4px; } .spark svg { width:100%; height:90px; display:block; }
+  .spark .cap { font-size:11px; color:var(--mute); display:flex; justify-content:space-between; }
+  .sec { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
+  @media (max-width:720px){ .sec { grid-template-columns:1fr; } }
+  .box { background:var(--soft); border-radius:10px; padding:12px 14px; font-size:14px; line-height:1.65; }
+  .box b { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; font-weight:600; }
+  .box.wide { grid-column:1/-1; } .box.upb b { color:var(--up); } .box.dnb b { color:var(--down); } .box.tip { background:#fbf7e6; }
+  .ext { display:inline-block; margin-top:10px; font-size:13px; }
+  .note { font-size:12px; color:var(--mute); margin:6px 2px 0; line-height:1.6; }
+  footer { margin-top:18px; font-size:12px; color:var(--mute); line-height:1.7; }
+  [hidden] { display:none!important; }
+  /* 잠금 화면 */
+  #lock { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:50; }
+  #lock form { background:#fff; border-radius:18px; padding:28px 26px; width:min(340px,90vw); text-align:center; box-shadow:0 8px 30px rgba(0,0,0,.06); }
+  #lock h2 { margin:0 0 4px; font-size:19px; } #lock p { margin:0 0 16px; font-size:13px; color:var(--mute); }
+  #lock input[type=password] { width:100%; font:inherit; font-size:18px; letter-spacing:.2em; text-align:center; padding:12px; border:1px solid var(--line); border-radius:12px; }
+  #lock button { width:100%; margin-top:10px; font:inherit; font-weight:700; padding:12px; border:0; border-radius:12px; background:var(--ink); color:#fff; cursor:pointer; }
+  #lock label { display:flex; gap:6px; align-items:center; justify-content:center; font-size:12px; color:var(--mute); margin-top:10px; }
+  #lock .err { color:var(--up); font-size:13px; min-height:18px; margin-top:8px; }
+  /* 왜 움직였나 */
+  .lead { cursor:pointer; }
+  .badges { display:flex; gap:4px; flex-wrap:wrap; margin:2px 0 6px; }
+  .bdg { font-size:11px; border-radius:6px; padding:2px 7px; background:#fff; border:1px solid var(--line); color:#4a505a; }
+  .bdg.hot { background:#fdecec; border-color:#f5c2c3; color:#b4262a; }
+  .why { background:#fff; border-radius:10px; padding:10px 12px; margin-top:8px; font-size:13px; line-height:1.6; }
+  .why h5 { margin:6px 0 4px; font-size:12px; color:var(--mute); }
+  .why h5:first-child { margin-top:0; }
+  .why a { text-decoration:none; display:block; padding:2px 0; }
+  .why a:hover { text-decoration:underline; }
+  .why .src { color:#9aa0a8; font-size:11px; margin-left:4px; }
+  .links { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
+  .links a { display:inline-block!important; font-size:12px; border:1px solid var(--line); border-radius:7px; padding:3px 8px; background:var(--soft); }
+  .alias { font-size:11px; color:#9aa0a8; margin:-4px 0 6px; }
+  .whybtn { border:0; background:none; color:var(--mute); font:inherit; font-size:12px; cursor:pointer; padding:6px 0 0; }
+  /* 일정 */
+  .cal-day { border-top:1px solid var(--line); padding:10px 0; display:grid; grid-template-columns:92px 1fr; gap:10px; }
+  .cal-day:first-child { border-top:0; }
+  .cal-day .dd { font-size:13px; font-weight:700; } .cal-day .dd small { display:block; font-weight:500; color:var(--mute); font-size:11px; }
+  .cal-day.today .dd { color:var(--up); }
+  .ev { display:flex; gap:8px; align-items:baseline; font-size:14px; padding:3px 0; flex-wrap:wrap; }
+  .ev .st { color:#d0a020; font-size:11px; width:30px; flex:none; } .ev .tm { color:var(--mute); font-size:12px; width:38px; flex:none; }
+  .ev .kd { font-size:11px; color:var(--mute); background:var(--soft); border-radius:5px; padding:1px 6px; }
+  .ev .fc { font-size:11px; color:var(--mute); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:720px){ .two { grid-template-columns:1fr; } }
+  .two h4 { margin:0 0 6px; font-size:13px; }
+</style>
+</head>
+<body>
+<div id="lock" hidden><form id="lockForm" autocomplete="off">
+  <h2>호호주주 스터디 노트</h2><p>비밀번호를 넣어 주세요</p>
+  <input type="password" id="pw" inputmode="numeric" autofocus>
+  <button type="submit">열기</button>
+  <label><input type="checkbox" id="remember" checked> 이 기기에서 기억하기</label>
+  <div class="err" id="lockErr"></div>
+</form></div>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">MY MARKET STUDY NOTE</div>
+      <h1>호호주주 스터디 노트</h1>
+    </div>
+    <div class="stamp"><span class="dot" id="dot"></span><span id="stamp">불러오는 중</span><select id="daySel"><option value="">오늘 실시간</option></select><button id="reload">새로고침</button></div>
+  </header>
+
+  <div class="ticker" id="ticker"><span class="lb">거래대금</span></div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="brief" class="on">1분시황</button>
+    <button data-tab="flow">지수·수급</button>
+    <button data-tab="theme">주도테마</button>
+    <button data-tab="cal">일정</button>
+    <button data-tab="macro">매크로</button>
+  </nav>
+
+  <section data-view="brief">
+    <div class="panel">
+      <h2>오늘의 1분 시황 <small id="briefTime"></small></h2>
+      <div class="gd">숫자만으로 자동으로 만든 뼈대입니다. 이유는 내가 채웁니다</div>
+      <div class="kpis" id="briefKpi"></div>
+      <ul class="brief" id="brief"></ul>
+      <div class="memo"><label>내 한 줄 정리 <span class="saved"></span></label><textarea data-memo="brief" placeholder="오늘 장을 내 말로 한 줄로"></textarea></div>
+      <details class="howto" data-notes="brief"><summary>1분 시황 읽는 법</summary></details>
+    </div>
+  </section>
+
+  <section data-view="flow" hidden>
+    <div class="panel">
+      <h2>장중 흐름 <span class="seg" id="mktSeg"><button data-m="kospi" class="on">코스피</button><button data-m="kosdaq">코스닥</button></span></h2>
+      <div class="gd" id="intraCap">5분 단위, 전일 종가 대비 등락률</div>
+      <div class="kpis" id="idxKpi"></div>
+      <div class="chart" id="intraChart"></div>
+      <div class="legend"><span><i style="background:#1d2129"></i><span id="lgMain">코스피</span></span><span><i style="background:#c08a2b"></i>나스닥선물</span></div>
+      <div class="coup" id="coup"></div>
+      <div class="note">커플링은 5분 단위 등락이 같은 방향으로 움직였는지 본 상관계수입니다</div>
+    </div>
+    <div class="panel">
+      <h2>투자자별 순매수 <small>누적, 단위 억원</small></h2>
+      <div class="gd" id="flowCap"></div>
+      <table class="ftable num" id="flowTable"></table>
+      <div class="chart" id="flowChart" style="margin-top:10px"></div>
+      <div class="legend"><span><i style="background:#e5383b"></i>개인</span><span><i style="background:#2f6fe4"></i>외국인</span><span><i style="background:#3bb273"></i>기관</span></div>
+      <div class="memo"><label>수급 메모 <span class="saved"></span></label><textarea data-memo="flow" placeholder="누가 팔고 누가 받았는지, 왜 그랬을지"></textarea></div>
+      <details class="howto" data-notes="flow"><summary>수급 읽는 법</summary></details>
+    </div>
+    <div class="panel">
+      <h2>외국인 수급 <small>단위 억원</small></h2>
+      <div class="gd">날마다 쌓은 시장 전체 외국인 순매수와, 직전 거래일 종목별 외국인 매매</div>
+      <div id="fMarket"></div>
+      <div class="two" style="margin-top:14px"><div><h4 class="up">외국인이 산 종목</h4><table class="vt num" id="fBuy"></table></div><div><h4 class="down">외국인이 판 종목</h4><table class="vt num" id="fSell"></table></div></div>
+      <div class="two" style="margin-top:14px"><div><h4>5일 누적 순매수 상위</h4><table class="vt num" id="fBuy5"></table></div><div><h4>5일 누적 순매도 상위</h4><table class="vt num" id="fSell5"></table></div></div>
+      <div class="note" id="fNote"></div>
+      <details class="howto" data-notes="foreign"><summary>외국인 수급 읽는 법</summary></details>
+    </div>
+  </section>
+
+  <section data-view="theme" hidden>
+    <div class="panel">
+      <h2>주도 테마 <small>돈 기준</small></h2>
+      <div class="gd">테마 안에서 3% 넘게 오른 종목들의 거래대금 합으로 순위</div>
+      <div class="themes" id="themes"></div>
+      <div class="memo"><label>테마 메모 <span class="saved"></span></label><textarea data-memo="theme" placeholder="주도 테마의 재료, 대장주, 내일 이어질지"></textarea></div>
+      <details class="howto" data-notes="theme"><summary>주도 테마 읽는 법</summary></details>
+    </div>
+    <div class="panel">
+      <h2>거래대금 상위 30 <small>ETF, ETN 제외</small></h2>
+      <div class="gd">거래대금 2,000억 이상이면서 15% 넘게 오른 종목은 노란 표시</div>
+      <table class="vt num" id="valueTable"></table>
+      <div class="note">네이버에 거래대금 순위가 따로 없어 시가총액, 상승률, 거래량, 검색 상위 종목 800여 개를 모아 거래대금으로 다시 정렬했습니다</div>
+    </div>
+  </section>
+
+  <section data-view="cal" hidden>
+    <div class="panel">
+      <h2>다가오는 일정 <span class="seg" id="calSeg"><button data-s="1" class="on">전체</button><button data-s="3">★★★ 핵심</button></span></h2>
+      <div class="gd">미국 경제지표, 미국 대형주 실적, 국내 만기일. 시간은 한국 기준</div>
+      <div id="calList"></div>
+      <div class="memo"><label>일정 메모 <span class="saved"></span></label><textarea data-memo="cal" placeholder="이번 주 가장 중요한 일정과 내 대응"></textarea></div>
+      <details class="howto" data-notes="cal"><summary>일정 읽는 법</summary></details>
+    </div>
+  </section>
+
+  <section data-view="macro" hidden>
+    <div class="panel" id="macro"></div>
+    <p class="note">하루 3% 넘게 움직인 항목은 파란 테두리로 표시. 카드를 누르면 해설이 펼쳐집니다</p>
+  </section>
+
+  <footer>개인 공부용 노트이며 투자 권유가 아닙니다. 자료: 네이버 증권(지수, 수급, 테마, 시세, 뉴스), Yahoo Finance(지연 시세), FRED, CBOE(풋콜 비율), Forex Factory(경제 일정), Nasdaq(실적 일정), 텔레그램 공개 채널. 기사 제목과 원문 링크만 모았고 저작권은 각 언론사와 채널에 있습니다.</footer>
+</div>
+
+<script src="notes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

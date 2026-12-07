@@ -1,0 +1,48 @@
+name: update
+
+on:
+  schedule:
+    - cron: "*/10 0-6 * * 1-5"   # 한국 시간 평일 09:00 ~ 15:59, 10분마다
+    - cron: "17 7-23 * * 1-5"    # 장 마감 뒤에는 한 시간마다 (미국장, 외국인 확정치)
+    - cron: "17 */3 * * 0,6"     # 주말 3시간마다
+    - cron: "0 0 1 * *"          # 매달 1일 저장소 깨우기 (60일 지나면 GitHub가 예약 실행을 멈추기 때문)
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - name: 자료 모으고 잠그기
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: python collect.py publish
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: 저장소 깨우기
+        if: github.event.schedule == '0 0 1 * *'
+        run: |
+          date -u > .keepalive
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add .keepalive && git commit -m "keepalive" && git push
