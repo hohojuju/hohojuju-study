@@ -50,16 +50,16 @@
       <div class="hero" id="hero"></div>
       <div class="cols">
         <div class="col-main">
-          <div class="card"><div class="card-h"><h3>오늘 장을 읽는 순서</h3><span class="sub" id="briefTime"></span></div><ol class="read" id="brief"></ol></div>
-          <div class="card"><div class="card-h"><h3>복기 질문</h3><span class="sub">답은 오늘 일지에 저장</span></div><div id="prompts"></div></div>
+          <div class="card"><div class="card-h"><h3>오늘 장 메모</h3><span class="sub" id="briefTime"></span></div><ol class="read" id="brief"></ol></div>
+          <div class="card"><div class="card-h"><h3>오늘 남길 질문</h3><span class="sub">적으면 일지로</span></div><div id="prompts"></div></div>
         </div>
         <div class="col-side">
-          <div class="card"><div class="card-h"><h3>오늘의 신호</h3></div><div id="signals"></div></div>
+          <div class="card"><div class="card-h"><h3>평소와 다른 숫자</h3></div><div id="signals"></div></div>
           <div class="card"><div class="card-h"><h3>가까운 일정</h3><button class="link" data-go="cal">전체</button></div><div id="soonCal"></div></div>
-          <div class="card"><div class="card-h"><h3>내 아이디어 현황</h3><button class="link" data-go="ideas">전체</button></div><div id="ideaMini"></div></div>
+          <div class="card"><div class="card-h"><h3>보고 있는 아이디어</h3><button class="link" data-go="ideas">전체</button></div><div id="ideaMini"></div></div>
         </div>
       </div>
-      <details class="howto" data-notes="brief"><summary>이 화면 읽는 법</summary></details>
+      <details class="howto" data-notes="brief"><summary>이 화면은 이렇게</summary></details>
     </section>
 
     <!-- 02 수급 노트 -->
@@ -85,8 +85,8 @@
         <div class="two"><div><h4 class="mini-h">5일 누적 매수</h4><table class="tbl num" id="fBuy5"></table></div><div><h4 class="mini-h">5일 누적 매도</h4><table class="tbl num" id="fSell5"></table></div></div>
         <p class="note" id="fNote"></p>
       </div>
-      <details class="howto" data-notes="flow"><summary>수급 읽는 법</summary></details>
-      <details class="howto" data-notes="foreign"><summary>외국인 장부 읽는 법</summary></details>
+      <details class="howto" data-notes="flow"><summary>숫자 볼 때 체크</summary></details>
+      <details class="howto" data-notes="foreign"><summary>외국인 장부 메모</summary></details>
     </section>
 
     <!-- 03 테마 레이더 -->
@@ -96,7 +96,7 @@
         <div class="card-h"><h3>돈이 몰린 종목 30</h3><span class="sub">보라 줄 = 평소 거래대금의 3배 이상</span></div>
         <table class="tbl num" id="valueTable"></table>
       </div>
-      <details class="howto" data-notes="theme"><summary>테마 레이더 읽는 법</summary></details>
+      <details class="howto" data-notes="theme"><summary>레이더 기준</summary></details>
     </section>
 
     <!-- 04 캘린더 -->
@@ -106,7 +106,7 @@
         <form class="addev" id="addEv"><input type="date" id="evDate" required><input id="evTitle" placeholder="내 일정 추가 (예: 하이닉스 실적 확인)" required><button>추가</button></form>
         <div id="calList"></div>
       </div>
-      <details class="howto" data-notes="cal"><summary>캘린더 읽는 법</summary></details>
+      <details class="howto" data-notes="cal"><summary>별 개수와 시간</summary></details>
     </section>
 
     <!-- 05 매크로 사전 -->
@@ -119,7 +119,7 @@
       <div class="toolbar"><span class="seg" id="ideaSeg"></span><button class="primary" id="newIdea">+ 새 아이디어</button></div>
       <div id="ideaForm" hidden></div>
       <div class="ideas" id="ideaList"></div>
-      <details class="howto" data-notes="ideas"><summary>아이디어 기록하는 법</summary></details>
+      <details class="howto" data-notes="ideas"><summary>아이디어 적을 때</summary></details>
     </section>
 
     <!-- 07 투자 일지 -->
@@ -129,7 +129,7 @@
         <div class="col-main" id="jEditor"></div>
         <div class="col-side"><div class="card"><div class="card-h"><h3>지난 일지</h3></div><div id="jList"></div></div></div>
       </div>
-      <details class="howto" data-notes="journal"><summary>일지 쓰는 법</summary></details>
+      <details class="howto" data-notes="journal"><summary>일지 요령</summary></details>
     </section>
 
     <!-- 08 복기 -->
@@ -139,10 +139,10 @@
       <div class="card"><div class="card-h"><h3>매매 복기</h3><span class="sub">기록한 매매가와 지금 가격</span></div><table class="tbl num" id="rvTrades"></table></div>
       <div class="card"><div class="card-h"><h3>아이디어 성적표</h3></div><table class="tbl num" id="rvIdeas"></table></div>
       <div class="card"><div class="card-h"><h3>기록 찾기</h3></div><input class="search" id="rvSearch" placeholder="종목, 테마, 단어로 일지와 아이디어 찾기"><div id="rvFound"></div></div>
-      <details class="howto" data-notes="review"><summary>복기하는 법</summary></details>
+      <details class="howto" data-notes="review"><summary>복기할 때</summary></details>
     </section>
 
-    <footer>개인 공부용 노트이며 투자 권유가 아닙니다. 자료: 네이버 증권, Yahoo Finance, FRED, CBOE, Forex Factory, Nasdaq, 텔레그램 공개 채널. 기사와 글은 제목과 원문 링크만 모았고 저작권은 각 출처에 있습니다.</footer>
+    <footer>개인 공부용 노트이며 투자 권유가 아닙니다. 자료: 네이버 증권, 구글 뉴스, 여의도뉴스, 내가 구독하는 텔레그램 공개 채널, Yahoo Finance, FRED, CBOE, Forex Factory, Nasdaq. 기사와 글은 원문 링크와 한 줄만 옮겼고 저작권은 각 출처에 있습니다.</footer>
   </main>
 </div>
 

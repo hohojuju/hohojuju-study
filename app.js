@@ -180,9 +180,11 @@
   }
   function oneSentence() {
     const kp = K.kospi, f = kp.flow.foreign, t = (K.themes || [])[0];
-    const dir = kp.chg >= 1 ? "강하게 올랐고" : kp.chg > 0 ? "조금 올랐고" : kp.chg <= -1 ? "크게 밀렸고" : kp.chg < 0 ? "조금 밀렸고" : "제자리였고";
-    const who = Math.abs(f) >= 3000 ? (f < 0 ? "외국인이 크게 판 날" : "외국인이 크게 산 날") : "외국인 매매는 크지 않은 날";
-    return `코스피는 ${dir}, ${who}입니다.${t ? ` 돈은 <mark>${esc(t.name)}</mark>에 몰렸습니다.` : ""}`;
+    const done = kp.status !== "OPEN";
+    const dir = Math.abs(kp.chg) < 0.05 ? "코스피 보합" : `코스피 ${nf(Math.abs(kp.chg), 1)}% ${kp.chg > 0 ? (done ? "상승 마감" : "상승 중") : (done ? "하락 마감" : "하락 중")}`;
+    const who = Math.abs(f) >= 3000 ? `외국인 ${nf(Math.abs(f))}억 ${f < 0 ? "순매도" : "순매수"}` : `외국인은 ${nf(Math.abs(f))}억 ${f < 0 ? "순매도" : "순매수"}, 크지 않다`;
+    const lead = t && (t.stocks || []).find(s => s.chg > 0);
+    return `${dir}<br>${who}${t ? `<br>돈은 <mark>${esc(t.name)}</mark>${lead ? `, 대장은 ${esc(lead.name)}` : ""}` : ""}`;
   }
   function signals() {
     const kp = K.kospi, fx = Q.usdkrw || {}, top = K.top || [], out = [];
@@ -195,16 +197,16 @@
     const tripled = top.filter(s => { const st = K.streaks && K.streaks[s.code]; return st && st.ratio >= 3 && s.chg > 0; });
     if (tripled.length) out.push(`평소 3배 넘는 돈이 몰린 상승 종목 ${tripled.length}개 (${tripled.slice(0, 2).map(s => esc(s.name)).join(", ")})`);
     const soon = (X.calendar || []).filter(e => e.star >= 3 && daysBetween(todayISO(), e.date) <= 2 && daysBetween(todayISO(), e.date) >= 0);
-    if (soon.length) out.push(`사흘 안 핵심 일정 ${soon.length}개 (${esc(soon[0].title)})`);
+    if (soon.length) out.push(`3일 안 핵심 일정 ${soon.length}개 (${esc(soon[0].title)})`);
     return out;
   }
   function prompts() {
     const kp = K.kospi, out = [], t = (K.themes || [])[0];
-    if (Math.abs(kp.flow.foreign) >= 2000) out.push(`외국인이 코스피에서 ${nf(Math.abs(kp.flow.foreign))}억을 ${kp.flow.foreign < 0 ? "팔았" : "샀"}습니다. 왜 그랬을까요? 환율, 미국장, 업종 중 무엇 때문이었는지 한 줄로`);
-    if (t) out.push(`${t.name}에 돈이 가장 많이 몰렸습니다. 재료는 무엇이고 내일도 이어질까요?`);
+    if (Math.abs(kp.flow.foreign) >= 2000) out.push(`외국인 ${nf(Math.abs(kp.flow.foreign))}억 ${kp.flow.foreign < 0 ? "순매도" : "순매수"}. 환율 때문인지, 미국장 때문인지, 반도체만 건드린 건지`);
+    if (t) out.push(`${t.name} 재료 한 줄, 내일도 대장이 버틸지`);
     const ev = (X.calendar || []).find(e => e.star >= 3 && daysBetween(todayISO(), e.date) >= 0 && daysBetween(todayISO(), e.date) <= 3);
-    if (ev) out.push(`${md(ev.date)} ${ev.title}. 이 일정 전후로 나는 어떻게 할까요?`);
-    out.push("오늘 장에서 내가 놓친 것, 혹은 예상과 달랐던 것 하나는?");
+    if (ev) out.push(`${md(ev.date)} ${ev.title} 전에 비중은 어떻게 둘지`);
+    out.push("예상과 다르게 움직인 장면 하나");
     return out.slice(0, 4);
   }
   function renderToday() {
@@ -217,56 +219,58 @@
       ${stat("외국인 코스피", sgn(kp.flow.foreign) + "억", "기관 " + sgn(kp.flow.inst), cls(kp.flow.foreign))}
       ${stat("원/달러", nf(fx.price, 1), pct(fx.chg), cls(fx.chg))}${stat("나스닥선물", nqp != null ? pct(nqp) : "-", "지금", cls(nqp))}
       ${stat("VIX", nf(Q.vix && Q.vix.price, 2), Q.vix ? pct(Q.vix.chg) : "", Q.vix && Q.vix.chg > 0 ? "up" : "")}</div>`;
-    $("#briefTime").textContent = "숫자로 자동 작성";
+    $("#briefTime").textContent = "숫자만 보고 자동으로 적음";
 
     const lines = [];
-    const mv = (v, x) => done ? (v > 0 ? `${nf(v, 2)}% 오른 ${x}에 마감` : v < 0 ? `${nf(-v, 2)}% 내린 ${x}에 마감` : `보합인 ${x}에 마감`)
-      : (v > 0 ? `${nf(v, 2)}% 올라 ${x}에 있` : v < 0 ? `${nf(-v, 2)}% 내려 ${x}에 있` : `보합인 ${x}에 있`);
-    let idx = `코스피는 ${mv(kp.chg, nf(kp.price, 2))}${done ? "했" : ""}고, 코스닥은 ${mv(kq.chg, nf(kq.price, 2))}${done ? "했" : ""}습니다.`;
+    const ud = (v, d = 2) => Math.abs(v) < 0.005 ? "보합" : `${nf(Math.abs(v), d)}% ${v > 0 ? "상승" : "하락"}`;
+    let idx = `코스피 ${nf(kp.price, 2)}, ${ud(kp.chg)}${done ? "으로 마감했고" : " 중이고"}<br>코스닥은 ${nf(kq.price, 2)}에서 ${ud(kq.chg)}${done ? "으로 끝났다." : "."}`;
     const ik = I.kospi || {};
     if (ik.high && kp.price) {
       const fromHi = (kp.price / ik.high - 1) * 100, fromLo = (kp.price / ik.low - 1) * 100;
-      if (fromHi <= -1) idx += ` 장중 고점 ${nf(ik.high, 2)}에서 ${nf(-fromHi, 1)}% 밀린 자리입니다.`;
-      else if (fromLo >= 1) idx += ` 장중 저점 ${nf(ik.low, 2)}에서 ${nf(fromLo, 1)}% 올라온 자리입니다.`;
+      if (fromHi <= -1) idx += `<br>장중 고점이 ${nf(ik.high, 2)}였으니 거기서 ${nf(-fromHi, 1)}% 밀린 자리..`;
+      else if (fromLo >= 1) idx += `<br>장중 저점 ${nf(ik.low, 2)}에서 ${nf(fromLo, 1)}% 올라왔다.`;
     }
     lines.push(["지수", idx]);
-    lines.push(["수급", flowSentence(kp.flow, "코스피") + ". " + flowSentence(kq.flow, "코스닥") + "."]);
+    const fl = f => ["foreign", "personal", "inst"].map(k => `${actor[k]} <b class="${cls(f[k])}">${sgn(f[k])}억</b>`).join(", ");
+    let fsen = `코스피 : ${fl(kp.flow)}<br>코스닥 : ${fl(kq.flow)}`;
+    if (kp.flow.foreign <= -3000 && kp.flow.personal > 0) fsen += `<br>외국인 물량을 개인이 받아 내는 장이다.`;
+    else if (kp.flow.foreign >= 3000) fsen += `<br>외국인이 지수를 받치고 있다.`;
+    lines.push(["수급", fsen]);
     const top = K.top || [];
     if (top.length) {
       const t3 = top.slice(0, 3);
-      let s = `거래대금 1위는 ${stockLink(t3[0])} ${money(t3[0].value)}, ${t3[0].chg >= 0 ? nf(t3[0].chg, 1) + "% 상승" : nf(-t3[0].chg, 1) + "% 하락"}이고 ${t3.slice(1).map(x => `${stockLink(x)} ${money(x.value)}`).join(", ")} 순입니다.`;
+      let s = `거래대금 1위 ${stockLink(t3[0])} ${money(t3[0].value)}, 주가는 ${nf(Math.abs(t3[0].chg), 1)}% ${t3[0].chg >= 0 ? "올랐고" : "빠졌고"}<br>그 뒤로 ${t3.slice(1).map(x => `${stockLink(x)} ${money(x.value)}`).join(", ")}.`;
       const hot = top.filter(x => x.chg >= 15);
-      if (hot.length) s += ` 상위 30종목 중 15% 넘게 오른 종목은 ${hot.length}개입니다.`;
+      if (hot.length) s += `<br>상위 30개 안에서 15% 넘게 뛴 종목만 ${hot.length}개`;
       lines.push(["돈", s]);
     }
     const th = K.themes || [];
     if (th.length) {
       const lead = t => (t.stocks || []).find(s => s.chg > 0);
       const a = th[0], la = lead(a);
-      let s = `가장 돈이 많이 몰린 테마는 <mark>${esc(a.name)}</mark>입니다. 3% 넘게 오른 ${a.hotCount}개 종목에 ${money(a.money)}가 들어왔고`;
-      s += la ? ` 대장주는 ${stockLink(la)}입니다.` : ".";
+      let s = `<mark>${esc(a.name)}</mark> ${money(a.money)}<br>3% 넘게 오른 ${a.hotCount}종목에 들어온 돈을 합친 숫자고${la ? ` 대장은 ${stockLink(la)}` : ""}`;
       const st = la && K.streaks && K.streaks[la.code];
-      if (st && st.money >= 2 && st.money < 25) s += ` 대장주에 1,000억 넘는 돈이 들어온 게 ${st.money}일째입니다.`;
-      if (a.run > 1) s += ` 테마는 ${a.run}일째 상위권입니다.`;
-      if (th[1]) { const lb = lead(th[1]); s += ` 그다음은 ${esc(th[1].name)}${lb ? ", 대장주 " + stockLink(lb) : ""}입니다.`; }
+      if (st && st.money >= 2 && st.money < 25) s += `, 1,000억 넘는 거래가 ${st.money}일째 이어지는 중`;
+      s += a.run > 1 ? `<br>테마로 보면 ${a.run}일 연속 상위권이다.` : ".";
+      if (th[1]) { const lb = lead(th[1]); s += `<br>2등은 ${esc(th[1].name)}${lb ? "(대장 " + stockLink(lb) + ")" : ""}`; }
       lines.push(["테마", s]);
     }
     const fs = X.foreignStocks;
-    if (fs && fs.buy && fs.buy.length) lines.push(["외국인 종목", `${dayLabel(fs.bizdate)} 외국인은 ${fs.buy.slice(0, 2).map(r => `${esc(r.name)} ${nf(r.f1)}억`).join(", ")} 순으로 많이 샀고, ${fs.sell.slice(0, 2).map(r => `${esc(r.name)} ${nf(-r.f1)}억`).join(", ")} 순으로 많이 팔았습니다.`]);
-    const ud = v => `${nf(Math.abs(v), 2)}% ${v > 0 ? "상승" : v < 0 ? "하락" : "보합"}`;
+    if (fs && fs.buy && fs.buy.length) lines.push(["외국인 장바구니", `${dayLabel(fs.bizdate)} 기준<br>담은 쪽 : ${fs.buy.slice(0, 3).map(r => `${esc(r.name)} ${nf(r.f1)}억`).join(", ")}<br>뺀 쪽 : ${fs.sell.slice(0, 3).map(r => `${esc(r.name)} ${nf(-r.f1)}억`).join(", ")}`]);
+    const ud2 = v => `${nf(Math.abs(v), 2)}% ${v > 0 ? "상승" : v < 0 ? "하락" : "보합"}`;
     const ext = [];
-    if (Q.nasdaq) ext.push(`나스닥 ${ud(Q.nasdaq.chg)}`);
-    if (Q.sox) ext.push(`반도체지수 SOX ${ud(Q.sox.chg)}`);
-    let es = ext.length ? "직전 미국장은 " + ext.join(", ") + "으로 마감했습니다." : "";
-    if (nqp != null) es += ` 나스닥선물은 지금 ${nqp >= 0 ? nf(nqp, 2) + "% 올라" : nf(-nqp, 2) + "% 내려"} 있고, 원/달러는 ${nf(fx.price, 1)}원입니다.`;
+    if (Q.nasdaq) ext.push(`나스닥 ${ud2(Q.nasdaq.chg)}`);
+    if (Q.sox) ext.push(`SOX ${ud2(Q.sox.chg)}`);
+    let es = ext.length ? "직전 미국장 " + ext.join(", ") : "";
+    if (nqp != null) es += `<br>나스닥선물은 지금 ${nqp >= 0 ? nf(nqp, 2) + "% 올라" : nf(-nqp, 2) + "% 빠져"} 있고, 원/달러 ${nf(fx.price, 1)}원`;
     lines.push(["바깥", es]);
     $("#brief").innerHTML = lines.map(([l, t]) => `<li><div><b class="lb">${l}</b>${t}</div></li>`).join("");
 
     const sg = signals();
-    $("#signals").innerHTML = sg.length ? sg.map(s => `<div class="sig"><i></i><span>${s}</span></div>`).join("") : `<div class="sig calm"><i></i><span>평소보다 큰 움직임은 없어요</span></div>`;
+    $("#signals").innerHTML = sg.length ? sg.map(s => `<div class="sig"><i></i><span>${s}</span></div>`).join("") : `<div class="sig calm"><i></i><span>튀는 숫자 없음</span></div>`;
 
     const e = N.journal[todayISO()] || {};
-    $("#prompts").innerHTML = prompts().map((q, i) => `<div class="prompt"><p>${esc(q)}</p><textarea data-q="${i}" placeholder="내 생각 한 줄">${esc((e.answers || {})[q] || "")}</textarea></div>`).join("");
+    $("#prompts").innerHTML = prompts().map((q, i) => `<div class="prompt"><p>${esc(q)}</p><textarea data-q="${i}" placeholder="한 줄">${esc((e.answers || {})[q] || "")}</textarea></div>`).join("");
     const qs = prompts();
     $$("#prompts textarea").forEach(ta => ta.oninput = () => { const en = jEntry(todayISO()); en.answers[qs[+ta.dataset.q]] = ta.value; touchToday(en); saveNotes(); });
 
@@ -338,9 +342,8 @@
   }
 
   /* ═════════ 03 테마 레이더 ═════════ */
-  function linkSet(name) {
-    const tg = (X.tg || []).map(ch => `<a href="https://t.me/s/${ch}?q=${enc(name)}" target="_blank" rel="noopener">텔레그램 ${ch}</a>`).join("");
-    return `<div class="links"><a href="https://search.naver.com/search.naver?where=news&sort=1&query=${enc(name)}" target="_blank" rel="noopener">네이버 뉴스</a><a href="https://www.google.com/search?q=${enc(name + " 특징주")}&tbm=nws" target="_blank" rel="noopener">구글 뉴스</a><a href="https://yeouidonews.com/?q=${enc(name)}" target="_blank" rel="noopener">여의도뉴스</a>${tg}</div>`;
+  function linkSet(code, name) {
+    return `<div class="links"><a href="https://search.naver.com/search.naver?where=news&sort=1&query=${enc(name)}" target="_blank" rel="noopener">네이버 뉴스 더 보기</a><a href="https://www.google.com/search?q=${enc(name + " 특징주")}&tbm=nws" target="_blank" rel="noopener">구글 뉴스 더 보기</a><a href="https://yeouidonews.com/?stock=${code}" target="_blank" rel="noopener">여의도뉴스 이 종목</a></div>`;
   }
   function badges(code) {
     const st = K && K.streaks && K.streaks[code]; if (!st) return "";
@@ -350,15 +353,25 @@
     if (st.ratio) b.push(`<span class="tag ${st.ratio >= 3 ? "acc" : ""}">평소 ${nf(st.ratio, 1)}배</span>`);
     return b.join("");
   }
+  function whenOf(d) {
+    if (!d) return "";
+    if (d.includes("T")) { const k = new Date(new Date(d + "Z").getTime() + 9 * 3600e3).toISOString(); return `${+k.slice(5, 7)}.${+k.slice(8, 10)} ${k.slice(11, 16)}`; }
+    return `${+d.slice(4, 6)}.${+d.slice(6, 8)} ${d.slice(8, 10)}:${d.slice(10, 12)}`;
+  }
+  function whyItem(x) {
+    const line = x.line || x.title || "";
+    return `<a class="item" href="${esc(x.url)}" target="_blank" rel="noopener">${x.title && x.line ? `<b>${esc(x.title)}</b>` : ""}<span class="ln">${esc(line)}</span><span class="src">${esc(x.src)} ${whenOf(x.dt)}</span></a>`;
+  }
   function whyPanel(code, name) {
-    const w = (K && K.why && K.why[code]) || { news: [], tg: [] };
-    const fmtDt = d => d ? `${+d.slice(4, 6)}.${+d.slice(6, 8)} ${d.slice(8, 10)}:${d.slice(10, 12)}` : "";
+    const w = (K && K.why && K.why[code]) || { news: [], yd: [], tg: [] };
     const st = K.streaks && K.streaks[code];
-    const hist = st && st.last5 ? `<h5>최근 5거래일 거래대금</h5><div class="num" style="font-size:12px">${st.last5.map(([d, v, c]) => `${d.replace("-", ".")} <b>${nf(v)}억</b> <span class="${cls(c)}">${pct(c, 1)}</span>`).join(" · ")}</div>` : "";
+    const hist = st && st.last5 ? `<h5>최근 5거래일 거래대금</h5><div class="num" style="font-size:12px">${st.last5.map(([d, v, c]) => `${d.replace("-", ".")} <b>${nf(v)}억</b> <span class="${cls(c)}">${pct(c, 1)}</span>`).join(", ")}</div>` : "";
+    const sec = (t, arr, empty, extra = "") => `<h5>${t}${extra}</h5>${arr && arr.length ? arr.map(whyItem).join("") : `<div class="sub">${empty}</div>`}`;
     return `<div class="why">
-      <h5>네이버 기사</h5>${w.news.length ? w.news.map(n => `<a class="item" href="${n.url}" target="_blank" rel="noopener">${esc(n.title)}<span class="src">${esc(n.office || "")} ${fmtDt(n.dt)}</span></a>`).join("") : `<div class="sub">최근 기사 없음</div>`}
-      <h5>텔레그램 최근 언급</h5>${w.tg.length ? w.tg.map(t => `<a class="item" href="${t.url}" target="_blank" rel="noopener">${esc(t.text)}<span class="src">${t.ch} ${t.dt.slice(5, 10).replace("-", ".")}</span></a>`).join("") : `<div class="sub">최근 나흘 안 언급 없음</div>`}
-      ${hist}${linkSet(name)}
+      ${sec("기사", w.news, "최근 기사 없음", "<small>네이버, 구글</small>")}
+      ${sec("여의도뉴스", w.yd, "이 종목으로 올라온 글 없음")}
+      ${sec("내 텔레그램", w.tg, "최근 3일 안 언급 없음", w.tgCount ? `<small>구독 채널에서 ${w.tgCount}건, 최근 것부터</small>` : "")}
+      ${hist}${linkSet(code, name)}
       <div class="links"><a href="#" data-idea-from="${code}">이 종목으로 아이디어 적기 →</a></div>
     </div>`;
   }

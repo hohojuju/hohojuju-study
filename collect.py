@@ -1,4 +1,4 @@
-# 호호주주 스터디 노트 - 자료 수집기
+# 호호주주 투자 노트 - 자료 수집기
 #  로컬: server.py 가 이 파일의 build_all() 을 불러 실시간으로 씀
 #  GitHub: python collect.py publish  →  public/ 에 비밀번호로 잠근 data.enc, archive.enc 와 화면 파일을 만듦
 #          (이전 기록은 이미 올라가 있는 사이트에서 받아와 이어 붙임)
@@ -10,7 +10,28 @@ UA = {"User-Agent": "Mozilla/5.0 (personal study page)"}
 KST = timezone(timedelta(hours=9))
 NAVER = "https://m.stock.naver.com/api"
 ROOT = os.path.dirname(os.path.abspath(__file__))
-TG_CHANNELS = ["getfeed", "HANAchina", "growthresearch", "donsan4"]
+# 내 텔레그램 구독 채널 중 국내 주식 관련 (2026-12-07 구독 목록에서 고름, 공개 미리보기 t.me/s 로 읽음)
+TG_CHANNELS = {
+    "shmstory": "시황맨", "hedgecat0301": "키움 한지영", "dada_news2": "단독 속보 콜렉터", "chunjonghyun": "전종현의 인사이트",
+    "Avec_insight2": "아베크 투자인사이트", "morefaternews": "HTS보다 빠른 뉴스", "ilpyung": "일평 실전투자방", "FastStockNews": "주식 급등일보",
+    "Badonions": "나쁜양파", "growthresearch": "그로쓰리서치", "tazastock": "타점 읽어주는 여자", "davidstocknew": "주식소리통",
+    "sharpha": "주식클라쓰 하창봉", "darthacking": "AWAKE 공시", "cahier_de_market": "카이에 de market", "stock_messenger": "번개맞은뉴스",
+    "Yeouido_Lab": "여의도 톺아보기", "infodart": "알음다트", "Ten_level": "텐렙", "awake_realtimeCheck": "AWAKE 신고가",
+    "SerendipityKR": "세렌디피티", "hyperspect": "역외 첩보망", "KimchiTerminal": "김치터미널", "hslpartners": "IT의 신 이형수",
+    "bornlupin": "루팡", "free_life59": "프리라이프", "bulls_pirates": "불스해적단", "sejongdata2013": "세종기업데이터",
+    "daegurr": "똥밭에 굴러도 주식판", "realtime_stock_news": "실시간 주식 뉴스", "governmentpolicynews": "정부정책 알리미",
+    "sunstudy111": "선진짱 주식공부방", "teamctrine": "CTRINE", "YeouidoStory2": "여의도스토리", "hogniel": "호그니엘",
+    "getfeed": "석학들의 마켓", "gaoshoukorea": "재야의 고수들", "mootda": "묻따방", "stockhasoo": "재야의 괴수들",
+    "beluga_investment": "벨루가", "moneythemestock": "머니서퍼", "namssa12345": "하루살이", "ssenepoddresearch": "SSENEPODD",
+    "bbanjil": "뺀지뤼 SKLab", "hedgehara": "Pluto Research", "jake8lee": "잠실개미", "upper_limit_price": "쩜상리서치",
+    "one_going": "요약하는 고잉", "KiwoomResearch": "키움 리서치센터", "merITz_tech": "메리츠 Tech", "ihresearch": "IH Research",
+    "triple_stock": "테크밸리", "investment_delicious": "투자하는 범", "d_ticker": "딘스티커", "EarlyStock1": "조기주식회",
+    "survival_DoPB": "도PB의 생존투자", "rassiro_gongsi": "씽크풀 실적분석", "guroguru": "최선생네 반지하", "small_stock": "소형주 투자자",
+    "huhpharm": "허혜민 제약바이오", "rafikiresearch": "Rafiki research", "gatubang": "가투방", "tenbeggers": "운송이의 주식 스터디",
+    "stocktrip": "Stock Trip", "comvestment": "투자콤", "growth_semi": "반도체 소부장", "thebio111": "더바이오 뉴스룸",
+    "egzion": "이그전", "investment_puzzle": "빅 픽처 퍼즐", "Trillion_labs": "트릴리온", "aicorporateanalysisdeepdive": "AI 리서치 딥다이브",
+    "habit4117": "습관이 부자를 만든다", "bbong_tta": "돼지바",
+}
 
 YAHOO = {
     "kospi": "^KS11", "kosdaq": "^KQ11",
@@ -229,42 +250,121 @@ def intraday():
     return out
 
 
-# ───────────────────────── 왜 움직였나: 뉴스, 텔레그램 ─────────────────────────
-def stock_news(code):
-    items = []
-    for blk in getj(f"{NAVER}/news/stock/{code}?pageSize=4&page=1") or []:
+# ───────────────────────── 왜 움직였나: 기사, 여의도뉴스, 내 텔레그램 ─────────────────────────
+def clean(t):
+    t = html.unescape(re.sub(r"<br\s*/?>", "\n", t or ""))
+    return re.sub("<[^>]+>", "", t).strip()
+
+
+def one_line(text, name=None, n=90):
+    """본문에서 한 줄: 종목 이름이 나온 문장, 없으면 첫 문장"""
+    text = re.sub(r"[ \t]+", " ", text or "").strip()
+    parts = [p.strip(" -•·▶■□◆◇☞※#\"'") for p in re.split(r"(?<=[다요음함됨\.!?])\s+|\n+", text)]
+    parts = [p for p in parts if len(p) >= 8 and not p.startswith("http")]
+    pick = next((p for p in parts if name and name in p), parts[0] if parts else "")
+    if len(pick) > n:
+        i = pick.find(name) if name and name in pick else 0
+        st = max(0, min(i - 25, len(pick) - n))
+        pick = ("…" if st else "") + pick[st:st + n] + "…"
+    return pick
+
+
+def naver_news(code, name):
+    out = []
+    for blk in getj(f"{NAVER}/news/stock/{code}?pageSize=5&page=1") or []:
         for it in blk.get("items", []):
-            items.append({"title": html.unescape(re.sub("<[^>]+>", "", it.get("title", ""))), "office": it.get("officeName"),
-                          "dt": it.get("datetime"), "url": f"https://n.news.naver.com/mnews/article/{it.get('officeId')}/{it.get('articleId')}"})
-    items.sort(key=lambda x: x["dt"] or "", reverse=True)
-    return items[:3]
+            out.append({"src": it.get("officeName") or "네이버", "title": clean(it.get("title")), "line": one_line(clean(it.get("body")), name),
+                        "dt": it.get("datetime") or "", "url": f"https://n.news.naver.com/mnews/article/{it.get('officeId')}/{it.get('articleId')}"})
+    return out
 
 
-def tg_search(args):
-    ch, q = args
-    page = get(f"https://t.me/s/{ch}?q={urllib.parse.quote(q)}")
+def google_news(code, name):
+    xml = get(f"https://news.google.com/rss/search?q={urllib.parse.quote(chr(34) + name + chr(34))}+when:3d&hl=ko&gl=KR&ceid=KR:ko")
+    out = []
+    for m in list(re.finditer(r"<item>(.*?)</item>", xml, re.S))[:6]:
+        it = m.group(1)
+        g = lambda tag: html.unescape((re.search(f"<{tag}[^>]*>(.*?)</{tag}>", it, re.S) or [None, ""])[1])
+        title, srcn = g("title"), clean(g("source"))
+        if srcn and title.endswith(" - " + srcn):
+            title = title[: -len(srcn) - 3]
+        try:
+            dt = datetime.strptime(g("pubDate"), "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=timezone.utc).astimezone(KST).strftime("%Y%m%d%H%M")
+        except ValueError:
+            dt = ""
+        out.append({"src": srcn or "구글 뉴스", "title": title, "line": "", "dt": dt, "url": g("link")})
+    return out
+
+
+def yeouido(code, name):
+    page = get(f"https://yeouidonews.com/?stock={code}")
+    out = []
+    for m in re.finditer(r'<a class="pc" href="(/(?:p|go)/\d+)">(.*?)</a>', page, re.S):
+        b = m.group(2)
+        g = lambda c: clean((re.search(f'class="{c}"[^>]*>(.*?)</div>', b, re.S) or [None, ""])[1])
+        tm = re.search(r"(\d{2})\.(\d{2}) (\d{2}):(\d{2})", b)
+        dt = f"{now_kst().year}{tm[1]}{tm[2]}{tm[3]}{tm[4]}" if tm else ""
+        src = clean((re.search(r'class="srcl"[^>]*>(.*?)</span>', b, re.S) or [None, ""])[1]).replace("↗", "").strip()
+        out.append({"src": src or "여의도뉴스", "title": g("tt"), "line": one_line(g("sm"), name), "dt": dt,
+                    "url": "https://yeouidonews.com" + m.group(1).replace("/go/", "/p/"), "_hit": name in (g("tt") + g("sm"))})
+    cut = (now_kst() - timedelta(days=3)).strftime("%Y%m%d%H%M")
+    out = [x for x in out if x["dt"] >= cut]
+    out.sort(key=lambda x: (x.pop("_hit"), x["dt"]), reverse=True)
+    return out[:4]
+
+
+def tg_channel(ch):
+    page = get(f"https://t.me/s/{ch}", timeout=10)
     out = []
     for m in re.finditer(r'data-post="([^"]+)".*?<div class="tgme_widget_message_text[^>]*>(.*?)</div>.*?<time datetime="([^"]+)"', page, re.S):
-        txt = html.unescape(re.sub(r"<br\s*/?>", " ", m.group(2)))
-        txt = re.sub("<[^>]+>", "", txt).strip()
-        out.append({"ch": ch, "url": "https://t.me/" + m.group(1), "text": txt[:110], "dt": m.group(3)})
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
-    return [x for x in out if x["dt"] >= cutoff][-2:]
+        out.append([m.group(1), m.group(3)[:19], clean(m.group(2))[:400]])
+    return out
 
 
-def why_block(codes_names):
-    """종목별 최근 뉴스 3건 + 텔레그램 채널 최근 언급"""
-    news = dict(zip([c for c, _ in codes_names], pmap(lambda cn: stock_news(cn[0]), codes_names)))
-    tg_jobs = [(ch, n) for _, n in codes_names[:6] for ch in TG_CHANNELS]
-    tg_res = pmap(tg_search, tg_jobs)
-    tg = {}
-    for (ch, n), res in zip(tg_jobs, tg_res):
-        code = next(c for c, nm in codes_names if nm == n)
-        tg.setdefault(code, []).extend(res or [])
-    for c in tg:
-        tg[c].sort(key=lambda x: x["dt"], reverse=True)
-        tg[c] = tg[c][:4]
-    return {c: {"news": news.get(c) or [], "tg": tg.get(c, [])} for c, _ in codes_names}
+def tg_refresh(state):
+    """구독 채널 최신 글을 모아 3일치 보관 (5분에 한 번)"""
+    cache = state.get("tgPosts") or {}
+    if time.time() - (state.get("tgT") or 0) >= 290:
+        for res in pmap(tg_channel, list(TG_CHANNELS), n=10):
+            for post, dt, text in res or []:
+                cache[post] = [dt, text]
+        state["tgT"] = time.time()
+    cut = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()[:19]
+    keep = sorted(((k, v) for k, v in cache.items() if v[0] >= cut), key=lambda kv: kv[1][0], reverse=True)[:3000]
+    return dict(keep)
+
+
+def name_re(name):
+    return re.compile(r"(?<![가-힣A-Za-z0-9])" + re.escape(name) + r"(?![가-힣A-Za-z0-9]|[가-힣]{2})|(?<![가-힣A-Za-z0-9])" + re.escape(name) + r"(?=[은는이가을를의에도와과로만])")
+
+
+def why_block(codes_names, tg_posts):
+    """종목별 기사(네이버+구글), 여의도뉴스, 내 텔레그램 언급. 항목마다 한 줄 요약"""
+    jobs = [(f, c, n) for c, n in codes_names for f in (naver_news, google_news, yeouido)]
+    res = pmap(lambda j: j[0](j[1], j[2]), jobs)
+    out = {c: {"news": [], "yd": [], "tg": []} for c, _ in codes_names}
+    for (f, c, n), r in zip(jobs, res):
+        if f is yeouido:
+            out[c]["yd"] = r or []
+        else:
+            out[c]["news"].extend(r or [])
+    for c, n in codes_names:
+        seen, news = set(), []
+        for it in sorted(out[c]["news"], key=lambda x: (x["line"] == "", ), reverse=False):
+            key = re.sub(r"\W", "", it["title"])[:18]
+            if key and key not in seen:
+                seen.add(key)
+                news.append(it)
+        news.sort(key=lambda x: x["dt"], reverse=True)
+        out[c]["news"] = news[:6]
+        rx, hits = name_re(n), []
+        for post, (dt, text) in tg_posts.items():
+            if rx.search(text):
+                ch = post.split("/")[0]
+                hits.append({"src": TG_CHANNELS.get(ch, ch), "line": one_line(text, n), "dt": dt, "url": "https://t.me/" + post})
+        hits.sort(key=lambda x: x["dt"], reverse=True)
+        out[c]["tg"] = hits[:6]
+        out[c]["tgCount"] = len(hits)
+    return out
 
 
 # ───────────────────────── 주도주 며칠째 ─────────────────────────
@@ -450,8 +550,11 @@ def build_all(state):
     for r in top[:15]:
         if (r["chg"] or 0) >= 5:
             want.append((r["code"], r["name"]))
-    want = list(dict.fromkeys(want))[:12]
-    why = safe(why_block, want, default={}) or {}
+    for r in top[:20]:
+        want.append((r["code"], r["name"]))
+    want = list(dict.fromkeys(want))[:24]
+    tgp = safe(tg_refresh, state, default={}) or {}
+    why = safe(why_block, want, tgp, default={}) or {}
 
     # 주도주 며칠째
     st_rows = {r["code"]: r for r in top[:15]}
@@ -497,7 +600,7 @@ def build_all(state):
 
     korea = {"kospi": kospi, "kosdaq": kosdaq, "top": top, "themes": th, "intraday": intra, "flowHist": flow.get(day, []), "day": day,
              "why": why, "streaks": streaks, "_fetched": int(time.time())}
-    extra = {"foreignDays": fdays, "foreignStocks": fst, "calendar": cal.get("events", []), "tg": TG_CHANNELS,
+    extra = {"foreignDays": fdays, "foreignStocks": fst, "calendar": cal.get("events", []), 
              "stocks": fall.result() or []}
     payload = {"korea": korea, "quotes": quotes, "extra": extra, "_fetched": int(time.time()), "_took": round(time.time() - t0, 1)}
 
@@ -507,7 +610,8 @@ def build_all(state):
         days[day] = {"korea": korea, "quotes": quotes}
     days = dict(sorted(days.items())[-20:])
 
-    new_state = {"flow": flow, "days": days, "themeTop": theme_top, "foreignDays": fdays, "foreignStocks": fst, "cal": cal}
+    new_state = {"flow": flow, "days": days, "themeTop": theme_top, "foreignDays": fdays, "foreignStocks": fst, "cal": cal,
+                 "tgPosts": tgp, "tgT": state.get("tgT")}
     return payload, new_state
 
 
