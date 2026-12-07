@@ -161,6 +161,32 @@ def universe():
     return sorted(seen.values(), key=lambda r: -r["value"]), mcap
 
 
+def all_stocks():
+    """코스피, 코스닥 전 종목 현재가 (아이디어, 매매 기록의 수익률 계산과 종목 검색용). [코드, 이름, 현재가, 등락률, 시장]"""
+    jobs = []
+    for m, n in (("KOSPI", 2500), ("KOSDAQ", 1900)):
+        first = getj(f"{NAVER}/stocks/marketValue/{m}?page=1&pageSize=100")
+        total = min(first.get("totalCount") or n, 3000)
+        jobs += [(m, p) for p in range(2, (total + 99) // 100 + 1)]
+        jobs.append((m, first))
+    out = {}
+
+    def page(job):
+        m, p = job
+        d = p if isinstance(p, dict) else getj(f"{NAVER}/stocks/marketValue/{m}?page={p}&pageSize=100")
+        return m, d.get("stocks", [])
+
+    for res in pmap(page, jobs, 10):
+        if not res:
+            continue
+        m, stocks = res
+        for s in stocks:
+            if s.get("stockEndType") != "stock":
+                continue
+            out[s["itemCode"]] = [s["itemCode"], s["stockName"], num(s.get("closePrice")), num(s.get("fluctuationsRatio")), 1 if m == "KOSDAQ" else 0]
+    return list(out.values())
+
+
 def themes():
     groups = getj(f"{NAVER}/stocks/theme?page=1&pageSize=25").get("groups", [])
 
@@ -395,6 +421,7 @@ def build_all(state):
     with ThreadPoolExecutor(6) as ex:
         fk, fq = ex.submit(naver_index, "KOSPI"), ex.submit(naver_index, "KOSDAQ")
         fu, fth, fi, fqu = ex.submit(universe), ex.submit(themes), ex.submit(intraday), ex.submit(build_quotes)
+        fall = ex.submit(safe, all_stocks)
         kospi, kosdaq = fk.result(), fq.result()
         top_all, mcap = safe(fu.result, default=([], {"KOSPI": [], "KOSDAQ": []})) or ([], {"KOSPI": [], "KOSDAQ": []})
         th, intra, quotes = safe(fth.result, default=[]) or [], safe(fi.result, default={}) or {}, safe(fqu.result, default={}) or {}
@@ -470,7 +497,8 @@ def build_all(state):
 
     korea = {"kospi": kospi, "kosdaq": kosdaq, "top": top, "themes": th, "intraday": intra, "flowHist": flow.get(day, []), "day": day,
              "why": why, "streaks": streaks, "_fetched": int(time.time())}
-    extra = {"foreignDays": fdays, "foreignStocks": fst, "calendar": cal.get("events", []), "tg": TG_CHANNELS}
+    extra = {"foreignDays": fdays, "foreignStocks": fst, "calendar": cal.get("events", []), "tg": TG_CHANNELS,
+             "stocks": fall.result() or []}
     payload = {"korea": korea, "quotes": quotes, "extra": extra, "_fetched": int(time.time()), "_took": round(time.time() - t0, 1)}
 
     # 장마감 기록 (15:40 이후 한 번)
@@ -521,7 +549,7 @@ def publish():
     out = os.path.join(ROOT, "public")
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
-    for f in ("index.html", "app.js", "notes.js"):
+    for f in ("index.html", "app.js", "notes.js", "style.css"):
         shutil.copy(os.path.join(ROOT, f), out)
     with open(os.path.join(out, "data.enc"), "w") as f:
         json.dump(encrypt(payload, pw), f)

@@ -8,6 +8,7 @@ import collect
 PORT = int(os.environ.get("PORT", "8830"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(ROOT, "data", "state.json")
+NOTES = os.path.join(ROOT, "data", "notes.json")   # 아이디어, 투자 일지, 내 일정 (이 PC에 파일로 저장, OneDrive로 백업됨)
 os.makedirs(os.path.dirname(STATE), exist_ok=True)
 LATEST = {"payload": None}
 
@@ -52,12 +53,35 @@ class H(SimpleHTTPRequestHandler):
         p = urllib.parse.urlparse(self.path)
         if p.path == "/api/all":
             return self.send_json(LATEST["payload"] or {"loading": True})
+        if p.path == "/api/notes":
+            try:
+                with open(NOTES, encoding="utf-8") as f:
+                    return self.send_json(json.load(f))
+            except Exception:
+                return self.send_json({})
         if p.path == "/api/archive":
             return self.send_json({"days": load_state().get("days", {})})
         if p.path.startswith(("/data/", "/public/")) or p.path.endswith(".py"):
             self.send_error(404)
             return
         return super().do_GET()
+
+    def do_POST(self):
+        # 다른 사이트가 몰래 덮어쓰지 못하게 이 페이지만 붙이는 머리말을 확인 (다른 출처는 브라우저가 미리 막음)
+        if urllib.parse.urlparse(self.path).path != "/api/notes" or self.headers.get("X-Notes") != "1":
+            self.send_error(404)
+            return
+        n = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(n).decode("utf-8"))
+        if os.path.exists(NOTES):  # 덮어쓰기 전에 하루 한 번 백업
+            bak = os.path.join(ROOT, "data", "notes-backup-" + time.strftime("%Y%m%d") + ".json")
+            if not os.path.exists(bak):
+                os.replace(NOTES, bak)
+        tmp = NOTES + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(body, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, NOTES)
+        self.send_json({"ok": True, "saved": int(time.time())})
 
 
 if __name__ == "__main__":
