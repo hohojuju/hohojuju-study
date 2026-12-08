@@ -34,12 +34,39 @@ def loop():
         time.sleep(60)
 
 
+GH = r"C:\Program Files\GitHub CLI\gh.exe"
+
+
+def kick():
+    # GitHub 예약 실행은 자주 밀리거나 빠져서, 이 PC가 켜져 있으면 직접 갱신을 부탁한다
+    # 평일 장중(09:00~16:00)은 10분마다, 그 밖에는 1시간마다
+    import subprocess
+    last = 0
+    while True:
+        t = time.localtime()
+        market = t.tm_wday < 5 and 9 <= t.tm_hour < 16
+        gap = 600 if market else 3600
+        if time.time() - last >= gap:
+            try:
+                subprocess.run([GH, "workflow", "run", "update.yml", "-R", "hohojuju/hohojuju-study"],
+                               capture_output=True, timeout=60)
+                last = time.time()
+            except Exception as e:
+                print("GitHub 갱신 요청 실패:", e)
+        time.sleep(30)
+
+
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
     def log_message(self, *a):
         pass
+
+    def end_headers(self):
+        if "Cache-Control" not in "".join(str(h) for h in getattr(self, "_headers_buffer", [])):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def send_json(self, obj):
         body = json.dumps(obj, ensure_ascii=False).encode()
@@ -86,5 +113,7 @@ class H(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     threading.Thread(target=loop, daemon=True).start()
+    if os.path.exists(GH) and os.environ.get("NO_KICK") != "1":
+        threading.Thread(target=kick, daemon=True).start()
     print(f"호호주주 스터디 노트: http://localhost:{PORT}")
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

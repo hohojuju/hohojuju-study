@@ -383,18 +383,18 @@
         <div class="hd"><div><span class="rk">${String(i + 1).padStart(2, "0")}</span><b>${esc(t.name)}</b></div><span class="${cls(t.chg)} num">${pct(t.chg)}</span></div>
         <div class="meta">3% 넘게 오른 ${t.hotCount}종목에 <b>${money(t.money)}</b>, 상승 ${t.rise} 하락 ${t.fall} / ${t.total}${t.run > 1 ? `, <b class="up">${t.run}일째 상위권</b>` : ""}${t.alias && t.alias.length ? `<br>같은 흐름: ${t.alias.map(esc).join(", ")}` : ""}</div>
         ${lead ? `<div>${`<span class="tag acc">대장 ${esc(lead.name)}</span>`}${badges(lead.code)}</div>` : ""}
-        <ul>${(t.stocks || []).slice(0, 5).map(s => `<li>${stockLink(s)}<span class="num ${cls(s.chg)}">${s.limit ? "상한가" : pct(s.chg, 1)}</span><span class="num">${money(s.value)}</span></li>`).join("")}</ul>
-        ${lead ? `<button class="whybtn" data-why="${lead.code}">${openWhy === lead.code ? "접기" : "왜 움직였나: " + esc(lead.name)}</button>${openWhy === lead.code ? whyPanel(lead.code, lead.name) : ""}` : ""}
+        <ul>${(t.stocks || []).slice(0, 5).map(s => `<li><span class="nm">${stockLink(s)}${K.why && K.why[s.code] ? `<button class="link" data-why="t${i}:${s.code}">${openWhy === `t${i}:${s.code}` ? "접기" : "왜?"}</button>` : ""}</span><span class="num ${cls(s.chg)}">${s.limit ? "상한가" : pct(s.chg, 1)}</span><span class="num">${money(s.value)}</span></li>`).join("")}</ul>
+        ${lead ? `<button class="whybtn" data-why="t${i}:${lead.code}">${openWhy === `t${i}:${lead.code}` ? "접기" : "왜 움직였나: " + esc(lead.name)}</button>` : ""}
+        ${(() => { const o = (t.stocks || []).slice(0, 5).find(s => openWhy === `t${i}:${s.code}`); return o ? whyPanel(o.code, o.name) : ""; })()}
       </div>`;
     }).join("") : `<div class="empty">테마 자료를 불러오는 중이에요</div>`;
     const top = K && Array.isArray(K.top) ? K.top : [];
-    const leadCodes = th.slice(0, 10).map(t => ((t.stocks || []).find(x => x.chg > 0) || {}).code);
     $("#valueTable").innerHTML = `<thead><tr><th>종목</th><th>등락률</th><th>거래대금</th><th>평소 대비</th><th>이어짐</th></tr></thead><tbody>` +
       top.map(s => {
         const st = K.streaks && K.streaks[s.code];
         const run = st ? [st.money >= 25 ? "1,000억+ 25일+" : st.money ? `1,000억+ ${st.money}일` : "", st.up >= 2 ? `상승 ${st.up}일` : ""].filter(Boolean).join(", ") : "";
-        const why = K.why && K.why[s.code] ? ` <button class="link" data-why="${s.code}">왜?</button>` : "";
-        return `<tr class="${st && st.ratio >= 3 ? "hot" : ""}"><td>${stockLink(s)} <span class="sub">${s.mkt}</span>${why}${openWhy === s.code && !leadCodes.includes(s.code) ? whyPanel(s.code, s.name) : ""}</td><td class="${cls(s.chg)}">${s.limit ? "상한가" : pct(s.chg)}</td><td>${money(s.value)}</td><td>${st && st.ratio ? nf(st.ratio, 1) + "배" : ""}</td><td class="sub">${run}</td></tr>`;
+        const why = K.why && K.why[s.code] ? ` <button class="link" data-why="v:${s.code}">${openWhy === "v:" + s.code ? "접기" : "왜?"}</button>` : "";
+        return `<tr class="${st && st.ratio >= 3 ? "hot" : ""}"><td>${stockLink(s)} <span class="sub">${s.mkt}</span>${why}${openWhy === "v:" + s.code ? whyPanel(s.code, s.name) : ""}</td><td class="${cls(s.chg)}">${s.limit ? "상한가" : pct(s.chg)}</td><td>${money(s.value)}</td><td>${st && st.ratio ? nf(st.ratio, 1) + "배" : ""}</td><td class="sub">${run}</td></tr>`;
       }).join("") + "</tbody>";
   }
   document.addEventListener("click", e => {

@@ -337,33 +337,38 @@ def name_re(name):
     return re.compile(r"(?<![가-힣A-Za-z0-9])" + re.escape(name) + r"(?![가-힣A-Za-z0-9]|[가-힣]{2})|(?<![가-힣A-Za-z0-9])" + re.escape(name) + r"(?=[은는이가을를의에도와과로만])")
 
 
-def why_block(codes_names, tg_posts):
-    """종목별 기사(네이버+구글), 여의도뉴스, 내 텔레그램 언급. 항목마다 한 줄 요약"""
-    jobs = [(f, c, n) for c, n in codes_names for f in (naver_news, google_news, yeouido)]
-    res = pmap(lambda j: j[0](j[1], j[2]), jobs)
-    out = {c: {"news": [], "yd": [], "tg": []} for c, _ in codes_names}
-    for (f, c, n), r in zip(jobs, res):
-        if f is yeouido:
-            out[c]["yd"] = r or []
-        else:
-            out[c]["news"].extend(r or [])
+def why_news(c, n):
+    """한 종목의 기사(네이버+구글)와 여의도뉴스"""
+    nv, gg, yd = (safe(f, c, n) for f in (naver_news, google_news, yeouido))
+    seen, news = set(), []
+    for it in sorted((nv or []) + (gg or []), key=lambda x: x["line"] == ""):
+        key = re.sub(r"\W", "", it["title"])[:18]
+        if key and key not in seen:
+            seen.add(key)
+            news.append(it)
+    news.sort(key=lambda x: x["dt"], reverse=True)
+    return {"news": news[:6], "yd": yd or []}
+
+
+def why_block(codes_names, tg_posts, cache, fresh=600, cap=40):
+    """종목별 기사, 여의도뉴스, 내 텔레그램 언급. 기사는 10분 캐시(한 번에 최대 cap종목 새로 받기), 텔레그램은 매번 다시 찾기"""
+    nowt = time.time()
+    stale = [(c, n) for c, n in codes_names if nowt - (cache.get(c) or [0])[0] >= fresh]
+    stale.sort(key=lambda cn: (cache.get(cn[0]) or [0])[0])
+    got = pmap(lambda cn: why_news(*cn), stale[:cap], n=12)
+    for (c, n), r in zip(stale[:cap], got):
+        if r is not None:
+            cache[c] = [nowt, r]
+    out = {}
     for c, n in codes_names:
-        seen, news = set(), []
-        for it in sorted(out[c]["news"], key=lambda x: (x["line"] == "", ), reverse=False):
-            key = re.sub(r"\W", "", it["title"])[:18]
-            if key and key not in seen:
-                seen.add(key)
-                news.append(it)
-        news.sort(key=lambda x: x["dt"], reverse=True)
-        out[c]["news"] = news[:6]
+        base = (cache.get(c) or [0, {"news": [], "yd": []}])[1]
         rx, hits = name_re(n), []
         for post, (dt, text) in tg_posts.items():
             if rx.search(text):
                 ch = post.split("/")[0]
                 hits.append({"src": TG_CHANNELS.get(ch, ch), "line": one_line(text, n), "dt": dt, "url": "https://t.me/" + post})
         hits.sort(key=lambda x: x["dt"], reverse=True)
-        out[c]["tg"] = hits[:6]
-        out[c]["tgCount"] = len(hits)
+        out[c] = {"news": base["news"], "yd": base["yd"], "tg": hits[:6], "tgCount": len(hits)}
     return out
 
 
@@ -541,20 +546,17 @@ def build_all(state):
         else:
             hist.append(snap)
 
-    # 왜 움직였나: 주도 테마 대장주 + 거래대금 상위
+    # 왜 움직였나: 테마 레이더에 보이는 종목 전부 (테마 10개 x 5종목 + 돈이 몰린 종목 30)
     want = []
-    for t in th[:6]:
-        lead = next((s for s in t["stocks"] if (s["chg"] or 0) > 0), None)
-        if lead:
-            want.append((lead["code"], lead["name"]))
-    for r in top[:15]:
-        if (r["chg"] or 0) >= 5:
-            want.append((r["code"], r["name"]))
-    for r in top[:20]:
+    for t in th[:10]:
+        for x in t["stocks"][:5]:
+            want.append((x["code"], x["name"]))
+    for r in top[:30]:
         want.append((r["code"], r["name"]))
-    want = list(dict.fromkeys(want))[:24]
+    want = list(dict.fromkeys(want))
+    wc = {c: v for c, v in (state.get("whyCache") or {}).items() if time.time() - v[0] < 86400}
     tgp = safe(tg_refresh, state, default={}) or {}
-    why = safe(why_block, want, tgp, default={}) or {}
+    why = safe(why_block, want, tgp, wc, default={}) or {}
 
     # 주도주 며칠째
     st_rows = {r["code"]: r for r in top[:15]}
@@ -611,7 +613,7 @@ def build_all(state):
     days = dict(sorted(days.items())[-20:])
 
     new_state = {"flow": flow, "days": days, "themeTop": theme_top, "foreignDays": fdays, "foreignStocks": fst, "cal": cal,
-                 "tgPosts": tgp, "tgT": state.get("tgT")}
+                 "tgPosts": tgp, "tgT": state.get("tgT"), "whyCache": wc}
     return payload, new_state
 
 
@@ -653,8 +655,14 @@ def publish():
     out = os.path.join(ROOT, "public")
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
-    for f in ("index.html", "app.js", "notes.js", "style.css"):
+    import hashlib
+    ver = hashlib.md5(b"".join(open(os.path.join(ROOT, f), "rb").read() for f in ("app.js", "notes.js", "style.css"))).hexdigest()[:8]
+    for f in ("app.js", "notes.js", "style.css"):
         shutil.copy(os.path.join(ROOT, f), out)
+    html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+    for f in ("app.js", "notes.js", "style.css"):  # 휴대폰이 옛 화면 파일을 붙잡고 있지 않게 버전 꼬리표
+        html = html.replace(f'"{f}"', f'"{f}?v={ver}"')
+    open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(html)
     with open(os.path.join(out, "data.enc"), "w") as f:
         json.dump(encrypt(payload, pw), f)
     with open(os.path.join(out, "archive.enc"), "w") as f:
