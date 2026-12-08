@@ -63,6 +63,6 @@ jobs:
           hm=$(TZ=Asia/Seoul date +%H%M); dow=$(TZ=Asia/Seoul date +%u)
           if [ "$dow" -gt 5 ] || [ "$hm" -lt 0830 ] || [ "$hm" -ge 1545 ]; then echo "장 밖이라 쉼"; exit 0; fi
           sleep 480
-          busy=$(gh run list --workflow update.yml --json status,databaseId -q "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"in_progress\" or .status==\"waiting\" or .status==\"pending\")] | length")
-          if [ "$busy" -gt 0 ]; then echo "이미 다음 갱신이 있음"; exit 0; fi
+          busy=$(gh run list --workflow update.yml --json status,databaseId -q "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"waiting\" or .status==\"pending\" or (.status==\"in_progress\" and .databaseId > ${{ github.run_id }}))] | length")
+          if [ "$busy" -gt 0 ]; then echo "더 새 갱신이 이미 있음 (그쪽이 이어 감)"; exit 0; fi
           gh workflow run update.yml --ref ${{ github.ref_name }}
