@@ -2,19 +2,19 @@ name: update
 
 on:
   schedule:
-    - cron: "*/10 0-6 * * 1-5"   # 한국 시간 평일 09:00 ~ 15:59, 10분마다
+    - cron: "*/10 0-6 * * 1-5"   # 한국 시간 평일 09:00 ~ 15:59, 10분마다 (GitHub가 자주 건너뜀, 아래 이어달리기가 실제로 돌림)
+    - cron: "40,50 23 * * 0-4"   # 한국 시간 평일 08:40, 08:50 이어달리기 출발
     - cron: "17 7-23 * * 1-5"    # 장 마감 뒤에는 한 시간마다 (미국장, 외국인 확정치)
     - cron: "17 */3 * * 0,6"     # 주말 3시간마다
     - cron: "0 0 1 * *"          # 매달 1일 저장소 깨우기 (60일 지나면 GitHub가 예약 실행을 멈추기 때문)
   workflow_dispatch:
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       contents: write
       pages: write
@@ -46,3 +46,23 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add .keepalive && git commit -m "keepalive" && git push
+
+  # 이어달리기: 장중이면 8분 쉬고 자기 자신을 다시 실행 (컴퓨터가 꺼져 있어도 10분 간격 유지)
+  next:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: 장중이면 다음 갱신 예약
+        run: |
+          hm=$(TZ=Asia/Seoul date +%H%M); dow=$(TZ=Asia/Seoul date +%u)
+          if [ "$dow" -gt 5 ] || [ "$hm" -lt 0830 ] || [ "$hm" -ge 1545 ]; then echo "장 밖이라 쉼"; exit 0; fi
+          sleep 480
+          busy=$(gh run list --workflow update.yml --json status,databaseId -q "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"in_progress\" or .status==\"waiting\" or .status==\"pending\")] | length")
+          if [ "$busy" -gt 0 ]; then echo "이미 다음 갱신이 있음"; exit 0; fi
+          gh workflow run update.yml --ref ${{ github.ref_name }}
