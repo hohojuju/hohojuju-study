@@ -88,6 +88,17 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json({})
         if p.path == "/api/archive":
             return self.send_json({"days": load_state().get("days", {})})
+        if p.path in ("/", "/index.html"):  # 화면 파일에 버전 꼬리표를 붙여 브라우저가 옛 파일을 쓰지 않게
+            html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+            for f in ("app.js", "notes.js", "style.css"):
+                html = html.replace(f'"{f}"', f'"{f}?v={int(os.path.getmtime(os.path.join(ROOT, f)))}"')
+            body = html.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if p.path.startswith(("/data/", "/public/")) or p.path.endswith(".py"):
             self.send_error(404)
             return
