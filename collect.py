@@ -480,6 +480,7 @@ def foreign_block(top, mcap):
 
 
 # ───────────────────────── 일정 ─────────────────────────
+CAL_V = 2  # 번역표를 고치면 올려서 일정 캐시를 바로 새로 받기
 FED_CHAIR = "워시"  # 2026년 5월부터 연준 의장 케빈 워시
 FED_KO = {"Warsh": "워시", "Powell": "파월", "Waller": "월러", "Williams": "윌리엄스", "Bowman": "보우먼", "Jefferson": "제퍼슨",
           "Cook": "쿡", "Barr": "바", "Miran": "미런", "Goolsbee": "굴스비", "Logan": "로건", "Hammack": "해맥", "Kashkari": "카시카리",
@@ -809,10 +810,10 @@ def build_all(state):
 
     # 일정 (3시간마다)
     cal = state.get("cal") or {}
-    if not cal.get("t") or time.time() - cal["t"] > 3 * 3600:
+    if not cal.get("t") or time.time() - cal["t"] > 3 * 3600 or cal.get("v") != CAL_V:
         ev = safe(calendar, default=None)
         if ev is not None:
-            cal = {"t": time.time(), "events": ev}
+            cal = {"t": time.time(), "events": ev, "v": CAL_V}
 
     korea = {"kospi": kospi, "kosdaq": kosdaq, "top": top, "themes": th, "intraday": intra, "flowHist": flow.get(day, []), "day": day,
              "why": why, "streaks": streaks, "popular": pop, "themeFlow": tflow.get(day, []), "themeEvents": tev.get(day, []),
