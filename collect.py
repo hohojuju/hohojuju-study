@@ -480,24 +480,46 @@ def foreign_block(top, mcap):
 
 
 # ───────────────────────── 일정 ─────────────────────────
+FED_CHAIR = "워시"  # 2026년 5월부터 연준 의장 케빈 워시
+FED_KO = {"Warsh": "워시", "Powell": "파월", "Waller": "월러", "Williams": "윌리엄스", "Bowman": "보우먼", "Jefferson": "제퍼슨",
+          "Cook": "쿡", "Barr": "바", "Miran": "미런", "Goolsbee": "굴스비", "Logan": "로건", "Hammack": "해맥", "Kashkari": "카시카리",
+          "Daly": "데일리", "Musalem": "무살렘", "Schmid": "슈미드", "Bostic": "보스틱", "Collins": "콜린스", "Paulson": "폴슨",
+          "Barkin": "바킨", "Harker": "하커", "Lagarde": "라가르드", "Bailey": "베일리", "Ueda": "우에다", "Macklem": "맥클럼", "Bullock": "불럭"}
 KO = [
-    ("FOMC Statement", "FOMC 성명 발표"), ("FOMC Press Conference", "파월 의장 기자회견"), ("FOMC Economic Projections", "FOMC 경제전망(점도표)"),
-    ("Federal Funds Rate", "미국 기준금리 결정"), ("FOMC Meeting Minutes", "FOMC 의사록"), ("Core CPI", "근원 소비자물가(CPI)"), ("CPI", "소비자물가(CPI)"),
-    ("Core PPI", "근원 생산자물가(PPI)"), ("PPI", "생산자물가(PPI)"), ("Core PCE", "근원 PCE 물가"), ("Non-Farm Employment", "비농업 고용"),
-    ("Unemployment Rate", "실업률"), ("Unemployment Claims", "신규 실업수당 청구"), ("Retail Sales", "소매판매"), ("ISM Manufacturing PMI", "ISM 제조업 PMI"),
-    ("ISM Services PMI", "ISM 서비스업 PMI"), ("Advance GDP", "GDP 속보치"), ("Prelim GDP", "GDP 잠정치"), ("Final GDP", "GDP 확정치"),
-    ("JOLTS", "JOLTS 구인건수"), ("Fed Chair", "연준 의장 발언"), ("BOJ", "일본은행"), ("Monetary Policy Statement", "통화정책 발표"),
-    ("Cash Rate", "기준금리"), ("Policy Rate", "기준금리"), ("Overnight Rate", "기준금리"), ("Rate Statement", "금리 성명"),
-    ("Press Conference", "기자회견"), ("Main Refinancing Rate", "ECB 기준금리"), ("Trade Balance", "무역수지"), ("GDP", "GDP"),
-    ("Industrial Production", "산업생산"), ("Consumer Sentiment", "소비자심리"), ("Bank Rate", "기준금리"),
+    ("FOMC Statement", "FOMC 성명 발표"), ("FOMC Press Conference", f"{FED_CHAIR} 연준 의장 기자회견"), ("FOMC Economic Projections", "FOMC 경제전망(점도표)"),
+    ("Federal Funds Rate", "미국 기준금리 결정"), ("FOMC Meeting Minutes", "FOMC 의사록"), ("Beige Book", "베이지북"),
+    ("Core CPI", "근원 소비자물가(CPI)"), ("CPI", "소비자물가(CPI)"), ("Core PPI", "근원 생산자물가(PPI)"), ("PPI", "생산자물가(PPI)"),
+    ("Core PCE", "근원 PCE 물가"), ("PCE Price", "PCE 물가"), ("Personal Spending", "개인소비지출"), ("Personal Income", "개인소득"),
+    ("ADP Non-Farm", "ADP 민간고용"), ("Non-Farm Employment", "비농업 고용"), ("Average Hourly Earnings", "시간당 평균임금"),
+    ("Employment Cost Index", "고용비용지수"), ("Unemployment Rate", "실업률"), ("Unemployment Claims", "신규 실업수당 청구"),
+    ("JOLTS", "JOLTS 구인건수"), ("Core Retail Sales", "근원 소매판매"), ("Retail Sales", "소매판매"),
+    ("ISM Manufacturing PMI", "ISM 제조업 PMI"), ("ISM Services PMI", "ISM 서비스업 PMI"), ("Flash Manufacturing PMI", "제조업 PMI 예비치"),
+    ("Flash Services PMI", "서비스업 PMI 예비치"), ("Manufacturing PMI", "제조업 PMI"), ("Services PMI", "서비스업 PMI"),
+    ("Empire State", "뉴욕 제조업지수"), ("Philly Fed", "필라델피아 제조업지수"), ("Core Durable Goods", "근원 내구재 주문"),
+    ("Durable Goods", "내구재 주문"), ("Building Permits", "건축허가"), ("Housing Starts", "주택착공"), ("Existing Home Sales", "기존주택 판매"),
+    ("New Home Sales", "신규주택 판매"), ("Pending Home Sales", "주택 계약"), ("CB Consumer Confidence", "콘퍼런스보드 소비자신뢰"),
+    ("UoM Consumer Sentiment", "미시간대 소비자심리"), ("UoM Inflation Expectations", "미시간대 기대인플레이션"),
+    ("Crude Oil Inventories", "원유 재고"), ("Natural Gas Storage", "천연가스 재고"), ("Treasury Currency Report", "환율보고서"),
+    ("Advance GDP", "GDP 속보치"), ("Prelim GDP", "GDP 잠정치"), ("Final GDP", "GDP 확정치"), ("GDP Price Index", "GDP 물가지수"),
+    ("Main Refinancing Rate", "기준금리"), ("Cash Rate", "기준금리"), ("Policy Rate", "기준금리"), ("Overnight Rate", "기준금리"),
+    ("Bank Rate", "기준금리"), ("Rate Statement", "금리 성명"), ("Monetary Policy Statement", "통화정책 발표"),
+    ("Monetary Policy Assessment", "통화정책 발표"), ("Monetary Policy Summary", "통화정책 요지"), ("MPC Official Bank Rate Votes", "금통위 표결"),
+    ("Outlook Report", "경제전망 보고서"), ("Press Conference", "중앙은행 기자회견"), ("Trade Balance", "무역수지"), ("GDP", "GDP"),
+    ("Industrial Production", "산업생산"), ("Fixed Asset Investment", "고정자산투자"), ("Consumer Sentiment", "소비자심리"),
+    ("Claimant Count", "실업수당 청구"), ("Employment Change", "고용 변화"), ("Tankan", "단칸 지수"),
 ]
 CTRY = {"USD": "美", "CNY": "中", "JPY": "日", "EUR": "유로", "GBP": "英", "AUD": "호주", "NZD": "뉴질", "CAD": "캐나다", "CHF": "스위스"}
 
 
 def ko_title(t):
+    m = re.search(r"(Fed Chair|FOMC Member|ECB President|BOE Gov|BOJ Gov|BOC Gov|RBA Gov)\s+(\w+)\s+(Speaks|Testifies)", t)
+    if m:
+        who = FED_KO.get(m.group(2), m.group(2))
+        role = {"Fed Chair": "연준 의장", "FOMC Member": "연준 위원", "ECB President": "ECB 총재"}.get(m.group(1), "중앙은행 총재")
+        return f"{who} {role} {'의회 증언' if m.group(3) == 'Testifies' else '발언'}"
     for en, ko in KO:
         if en.lower() in t.lower():
-            suf = " 전월비" if "m/m" in t else " 전년비" if "y/y" in t else ""
+            suf = " 전월비" if "m/m" in t else " 전년비" if "y/y" in t else " 전분기비" if "q/q" in t else ""
             return ko + suf
     return t
 
@@ -517,8 +539,25 @@ def econ_calendar():
     return ev
 
 
+CO_KO = {"NVDA": "엔비디아", "AAPL": "애플", "MSFT": "마이크로소프트", "GOOGL": "알파벳", "AMZN": "아마존", "META": "메타", "TSLA": "테슬라",
+         "AVGO": "브로드컴", "ORCL": "오라클", "MU": "마이크론", "ADBE": "어도비", "COST": "코스트코", "NKE": "나이키", "SNPS": "시놉시스",
+         "AZO": "오토존", "ACN": "액센츄어", "CTAS": "신타스", "HEI": "헤이코", "BHP": "BHP", "FDX": "페덱스", "GIS": "제너럴밀스",
+         "CRM": "세일즈포스", "AMD": "AMD", "NFLX": "넷플릭스", "JPM": "JP모건", "GS": "골드만삭스", "MS": "모건스탠리", "BAC": "뱅크오브아메리카",
+         "WMT": "월마트", "HD": "홈디포", "LOW": "로우스", "TGT": "타깃", "INTC": "인텔", "QCOM": "퀄컴", "TXN": "텍사스인스트루먼트",
+         "PLTR": "팔란티어", "CSCO": "시스코", "IBM": "IBM", "DELL": "델", "HPE": "HPE", "MRVL": "마벨", "LULU": "룰루레몬",
+         "KMX": "카맥스", "CCL": "카니발", "PAYX": "페이첵스", "LEN": "레나", "KBH": "KB홈", "DRI": "다든", "CAG": "코나그라",
+         "TSM": "TSMC", "ASML": "ASML", "SAP": "SAP", "TM": "도요타", "SONY": "소니", "UNH": "유나이티드헬스", "LLY": "일라이릴리",
+         "V": "비자", "MA": "마스터카드", "KO": "코카콜라", "PEP": "펩시코", "PG": "P&G", "DIS": "디즈니", "BA": "보잉", "CAT": "캐터필러"}
+
+
+def co_name(name, sym):
+    if sym in CO_KO:
+        return CO_KO[sym]
+    return re.sub(r",?\s+(Inc\.?|Corporation|Corp\.?|plc|Limited|Ltd\.?|Company|Co\.|Holdings|N\.V\.|S\.A\.)$", "", name or sym).strip()
+
+
 def earnings(days=10, min_cap=50e9):
-    ev, d0 = [], now_kst().date()
+    ev, d0, seen = [], now_kst().date(), set()
     for i in range(days):
         d = d0 + timedelta(days=i)
         if d.weekday() >= 5:
@@ -529,10 +568,14 @@ def earnings(days=10, min_cap=50e9):
             continue
         for r in rows:
             cap = num((r.get("marketCap") or "").replace("$", "")) or 0
+            sym = (r.get("symbol") or "").split(".")[0].split("/")[0]
+            if sym in seen:
+                continue
             if cap >= min_cap:
                 when = "장전" if "pre" in (r.get("time") or "") else "장후" if "after" in (r.get("time") or "") else ""
                 kd = d + timedelta(days=1) if when == "장후" else d  # 미국 장후 발표는 한국 시간 다음 날 아침
-                ev.append({"date": kd.isoformat(), "time": "", "title": f"美) {r.get('name')} 실적 ({r.get('symbol')}, 미국 {when or '발표'})",
+                seen.add(sym)
+                ev.append({"date": kd.isoformat(), "time": "", "title": f"美) {co_name(r.get('name'), sym)} 실적 ({sym}, 미국 {when or '발표'})",
                            "star": 3 if cap >= 300e9 else 2, "kind": "실적", "cap": cap})
     return ev
 
