@@ -91,6 +91,28 @@
 
     <!-- 03 테마 레이더 -->
     <section data-view="radar" hidden>
+      <div class="card">
+        <div class="card-h"><h3>지금 많이 보는 종목 <span class="sub" id="popTime"></span></h3>
+          <span class="seg" id="popSeg"><button data-s="rank" class="on">조회순</button><button data-s="chg">등락률</button><button data-s="value">거래대금</button></span></div>
+        <div class="pop" id="popList"></div>
+        <div class="chips" id="popChips"></div>
+        <p class="note">▲▼는 30분 전 조회 순위와 비교한 변화입니다. 외·기는 가장 최근 확정된 외국인, 기관 순매수(억원)입니다.</p>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>주도 테마 흐름</h3><span class="flow-ctl"><select id="flowDay"></select><button id="flowPlay" class="ghost">▶ 재생</button></span></div>
+        <div id="flowBand" class="band"></div>
+        <div class="band-legend" id="flowLegend"></div>
+        <div class="slider"><button id="flowPrev" class="ghost">◀</button><input type="range" id="flowRange" min="0" max="0" value="0"><button id="flowNext" class="ghost">▶</button></div>
+        <div id="flowNow" class="flow-now"></div>
+        <p class="note">5분마다 테마 판도를 한 장씩 남깁니다. 띠를 누르거나 아래 화면을 옆으로 밀면 지난 시각으로 갑니다.</p>
+      </div>
+      <div class="two">
+        <div class="card"><div class="card-h"><h3>테마 히스토리 <span class="sub" id="evCount"></span></h3>
+          <span class="seg" id="evSeg"><button data-e="all" class="on">전체</button><button data-e="move">역전, 유입</button><button data-e="limit">상한가</button></span></div>
+          <div id="evList" class="ev"></div></div>
+        <div class="card"><div class="card-h"><h3>오전 강세 <span class="sub">12시 전 1,500억 + 15%</span></h3></div><div id="amList" class="ev"></div>
+          <h4 class="mini-h">상한가 간 시각</h4><div id="limList" class="ev"></div></div>
+      </div>
       <div class="themes" id="themes"></div>
       <div class="card">
         <div class="card-h"><h3>돈이 몰린 종목 30</h3><span class="sub">보라 줄 = 평소 거래대금의 3배 이상</span></div>

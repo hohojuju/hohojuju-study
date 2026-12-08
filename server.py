@@ -87,7 +87,8 @@ class H(SimpleHTTPRequestHandler):
             except Exception:
                 return self.send_json({})
         if p.path == "/api/archive":
-            return self.send_json({"days": load_state().get("days", {})})
+            st = load_state()
+            return self.send_json({"days": st.get("days", {}), "themeFlow": st.get("themeFlow", {}), "themeEvents": st.get("themeEvents", {})})
         if p.path in ("/", "/index.html"):  # 화면 파일에 버전 꼬리표를 붙여 브라우저가 옛 파일을 쓰지 않게
             html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
             for f in ("app.js", "notes.js", "style.css"):

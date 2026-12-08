@@ -268,3 +268,52 @@ textarea:focus, input:focus { outline:2px solid var(--acc3); outline-offset:0; b
 #lock button { width:100%; margin-top:10px; font-weight:700; padding:12px; border:0; border-radius:12px; background:var(--acc); color:#fff; cursor:pointer; }
 #lock label { display:flex; gap:6px; align-items:center; justify-content:center; font-size:12px; color:var(--mute); margin-top:10px; }
 #lock .err { color:var(--up); font-size:13px; min-height:18px; margin-top:8px; }
+
+/* 테마 레이더 2: 많이 보는 종목, 흐름 띠, 히스토리 */
+.ghost { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:5px 10px; font-size:12px; cursor:pointer; }
+.ghost:hover { border-color:var(--acc); color:var(--acc); }
+.pop { display:grid; grid-template-columns:1fr 1fr; column-gap:22px; }
+@media (max-width:720px) { .pop { grid-template-columns:1fr; } }
+.pop .r { display:grid; grid-template-columns:44px minmax(0,1fr) 62px 62px; gap:6px; align-items:center; padding:7px 0; border-top:1px solid var(--line2); font-size:13px; }
+.pop .rk { font-weight:800; color:var(--acc); font-size:12px; }
+.pop .rk small { display:block; font-weight:600; font-size:10px; color:var(--mute); }
+.pop .rk small.up2 { color:var(--up); } .pop .rk small.dn2 { color:var(--down); }
+.pop .nm { min-width:0; }
+.pop .nm a { text-decoration:none; font-weight:600; }
+.pop .nm .tg { display:block; font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pop .nm .dl { font-size:11px; color:var(--mute); }
+.pop .v { text-align:right; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.chips span { font-size:12px; background:var(--acc2); color:var(--acc); border-radius:20px; padding:3px 10px; font-weight:600; }
+.chips span b { margin-left:4px; }
+.flow-ctl { display:flex; gap:6px; align-items:center; }
+.flow-ctl select { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:5px 8px; font-size:12px; }
+.band svg { width:100%; height:86px; display:block; cursor:pointer; }
+.band-legend { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11px; color:var(--ink2); margin:6px 0 4px; }
+.band-legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+.slider { display:flex; gap:8px; align-items:center; margin:8px 0 12px; }
+.slider input { flex:1; accent-color:var(--acc); }
+.flow-now { touch-action:pan-y; user-select:none; }
+.flow-now .hd { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+.flow-now .hd b { font-size:20px; letter-spacing:-.02em; }
+.pulse { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.pulse span { font-size:12px; background:var(--line2); border-radius:8px; padding:4px 9px; }
+.ft { border-top:1px solid var(--line2); padding:10px 0; }
+.ft .top { display:grid; grid-template-columns:22px minmax(0,1.2fr) minmax(60px,1fr) 118px; gap:8px; align-items:center; font-size:14px; }
+.ft .top .rk { font-size:11px; font-weight:800; color:var(--acc); }
+.ft .top b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ft .bar { height:8px; background:var(--line2); border-radius:5px; overflow:hidden; }
+.ft .bar i { display:block; height:100%; border-radius:5px; }
+.ft .top .v { text-align:right; font-size:13px; white-space:nowrap; }
+.ft .nw { display:block; font-size:12px; color:var(--ink2); margin:5px 0 4px 30px; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ft .nw:hover { color:var(--acc); }
+.ft .sts { display:flex; flex-wrap:wrap; gap:4px 14px; margin-left:30px; font-size:12px; }
+.ft .sts a { text-decoration:none; font-weight:600; }
+.ev .e { display:grid; grid-template-columns:42px minmax(0,1fr); gap:8px; padding:8px 0; border-top:1px solid var(--line2); font-size:13px; }
+.ev .e .t { font-size:12px; color:var(--mute); font-variant-numeric:tabular-nums; padding-top:1px; }
+.ev .e .k { font-size:10px; font-weight:700; border-radius:5px; padding:1px 6px; margin-right:5px; background:var(--acc2); color:var(--acc); }
+.ev .e .k.limit, .ev .e .k.am { background:#fdecec; color:#b4262a; }
+.ev .e .k.flow { background:#e6f6ee; color:#1f7a52; }
+.ev .e a.nw { display:block; font-size:12px; color:var(--mute); text-decoration:none; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ev .e a.nw:hover { color:var(--acc); }
+.ev .more { border:0; background:none; color:var(--acc); font-size:12px; font-weight:600; cursor:pointer; padding:8px 0 0; }

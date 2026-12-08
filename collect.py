@@ -208,6 +208,9 @@ def all_stocks():
     return list(out.values())
 
 
+THEME_TAGS = {}
+
+
 def themes():
     groups = getj(f"{NAVER}/stocks/theme?page=1&pageSize=25").get("groups", [])
 
@@ -218,10 +221,16 @@ def themes():
         st.sort(key=lambda s: -(s["value"] if (s["chg"] or 0) > 0 else 0))
         return {"no": g["no"], "name": g["name"], "chg": num(g.get("changeRate")), "total": g.get("totalCount"),
                 "rise": g.get("riseCount"), "fall": g.get("fallCount"), "money": sum(s["value"] for s in hot),
-                "hotCount": len(hot), "stocks": st[:8], "codes": [s["code"] for s in hot]}
+                "hotCount": len(hot), "stocks": st[:8], "codes": [s["code"] for s in hot], "all": [s["code"] for s in st]}
 
     out = [d for d in pmap(detail, groups) if d]
     out.sort(key=lambda t: -t["money"])
+    THEME_TAGS.clear()
+    for t in out:  # 돈이 많이 들어온 테마부터, 종목마다 테마 이름 붙이기
+        for s in t["all"]:
+            THEME_TAGS.setdefault(s, []).append(t["name"])
+    for t in out:
+        t.pop("all", None)
     # 같은 종목이 많이 겹치는 테마는 위 테마에 묶기 (3%↑ 종목의 절반 넘게 겹치면)
     kept = []
     for t in out:
@@ -550,6 +559,95 @@ def calendar():
     return ev[:60]
 
 
+# ───────────────────────── 지금 많이 보는 종목 (네이버 인기 검색) ─────────────────────────
+def popular():
+    d = getj("https://m.stock.naver.com/front-api/domestic/stock/list/popular?marketType=all&page=1&pageSize=30")
+    out = []
+    for it in (d.get("result") or {}).get("items", []):
+        if it.get("stockEndType") != "stock":
+            continue
+        out.append({"code": it["itemCode"], "name": it["name"], "price": it.get("currentPrice"), "chg": num(it.get("fluctuationsRatio")),
+                    "limit": it.get("fluctuationsType") == "UPPER_LIMIT", "value": round((it.get("accumulatedTradingValue") or 0) / 1e6),
+                    "mkt": "코스닥" if it.get("marketType") == "KOSDAQ" else "코스피"})
+    return out[:20]
+
+
+def deal_last(code):
+    """가장 최근 확정된 외국인, 기관 순매수 (억원, 종가 x 수량으로 환산)"""
+    rows = getj(f"{NAVER}/stock/{code}/trend?pageSize=1")
+    if not rows:
+        return None
+    r = rows[0]
+    px = num(r.get("closePrice")) or 0
+    return {"d": r.get("bizdate"), "f": round((num(r.get("foreignerPureBuyQuant")) or 0) * px / 1e8), "o": round((num(r.get("organPureBuyQuant")) or 0) * px / 1e8)}
+
+
+# ───────────────────────── 주도 테마 흐름과 히스토리 ─────────────────────────
+def theme_snap(th, why, slot):
+    """지금 이 순간의 테마 판도 한 장: 상위 6개 테마의 돈, 비중, 대표 기사, 앞선 종목 3개"""
+    pool = th[:10]
+    total = sum(t["money"] for t in pool) or 1
+    out = []
+    for t in pool[:6]:
+        ups = [x for x in t["stocks"] if (x["chg"] or 0) > 0][:3]
+        lead = ups[0] if ups else None
+        news = None
+        if lead and why.get(lead["code"]) and why[lead["code"]]["news"] and not why[lead["code"]].get("newsOld"):
+            n = why[lead["code"]]["news"][0]
+            news = [n["title"], n["url"], n["src"]]
+        out.append({"n": t["name"], "m": round(t["money"] / 100), "sh": round(t["money"] / total * 100), "chg": t["chg"],
+                    "news": news, "st": [[x["code"], x["name"], x["chg"], x["price"], x["value"], 1 if x["limit"] else 0] for x in ups]})
+    return {"t": slot, "total": round(total / 100), "th": out}
+
+
+def theme_events(snaps, prev_ev, top, slot, limit_t):
+    """앞뒤 판도를 비교해 '사건'을 적는다: 순위 역전, 30분 새 돈 유입, 새로 5위 안, 상한가, 오전 1,500억+15%"""
+    ev = list(prev_ev)
+    have = {(e["k"], e.get("key")) for e in ev}
+    def add(kind, key, text, theme=None, code=None, name=None):
+        if (kind, key) in have:
+            return
+        have.add((kind, key))
+        ev.append({"t": slot, "k": kind, "key": key, "text": text, "theme": theme, "code": code, "name": name})
+    if len(snaps) >= 2:
+        cur, prv = snaps[-1], snaps[-2]
+        pr = {x["n"]: i for i, x in enumerate(prv["th"])}
+        for i, x in enumerate(cur["th"][:3]):
+            j = pr.get(x["n"])
+            if j is not None and j > i:
+                beaten = prv["th"][i]["n"]
+                add("rank", f'{x["n"]}>{beaten}@{i}', f'{x["n"]} {i + 1}위로, {beaten} 제침 (테마 대금 {x["m"]:,}억)', x["n"])
+            elif j is None and i < 5:
+                add("new", f'{x["n"]}@{slot[:4]}', f'{x["n"]} 새로 {i + 1}위', x["n"])
+        # 30분 새 유입: 30분 전 판도와 비교, 가장 많이 늘어난 테마 하나 (500억 이상)
+        old = next((s for s in reversed(snaps[:-1]) if mins(cur["t"]) - mins(s["t"]) >= 30), None)
+        if old:
+            om = {x["n"]: x["m"] for x in old["th"]}
+            gain = max(((x["m"] - om.get(x["n"], 0), x) for x in cur["th"]), key=lambda g: g[0], default=(0, None))
+            if gain[1] and gain[0] >= 500:
+                x = gain[1]
+                last = max((mins(e["t"]) for e in ev if e["k"] == "flow" and e["theme"] == x["n"]), default=-99)
+                if mins(slot) - last >= 30:
+                    ld = x["st"][0] if x["st"] else None
+                    ev.append({"t": slot, "k": "flow", "key": f'{x["n"]}@{slot}', "theme": x["n"], "code": ld and ld[0], "name": ld and ld[1],
+                               "text": f'{x["n"]} 30분 새 {gain[0]:,}억 유입' + (f', {ld[1]} 선두' if ld else "")})
+    for x in (snaps[-1]["th"] if snaps else []):
+        for c, n, chg, px, val, lim in x["st"]:
+            if lim:
+                limit_t.setdefault(c, slot)
+                add("limit", c, f'{n} 상한가 ({x["n"]})', x["n"], c, n)
+    if slot <= "12:00":
+        for r in top:
+            if (r["value"] or 0) >= 150000 and (r["chg"] or 0) >= 15:
+                add("am", r["code"], f'{r["name"]} 오전 1,500억+15% 달성 ({r["chg"]:.1f}%)', None, r["code"], r["name"])
+    return ev[-80:]
+
+
+def mins(hhmm):
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
 # ───────────────────────── 한 번에 모으기 ─────────────────────────
 def build_all(state):
     """state: {'flow': {day: [...]}, 'days': {day: {...}}, 'themeTop': {day: [...]}, 'foreignDays': {day: {...}}, 'foreignStocks': {...}, 'cal': {...}}"""
@@ -558,6 +656,7 @@ def build_all(state):
         fk, fq = ex.submit(naver_index, "KOSPI"), ex.submit(naver_index, "KOSDAQ")
         fu, fth, fi, fqu = ex.submit(universe), ex.submit(themes), ex.submit(intraday), ex.submit(build_quotes)
         fall = ex.submit(safe, all_stocks)
+        fpop = ex.submit(safe, popular)
         kospi, kosdaq = fk.result(), fq.result()
         top_all, mcap = safe(fu.result, default=([], {"KOSPI": [], "KOSDAQ": []})) or ([], {"KOSPI": [], "KOSDAQ": []})
         th, intra, quotes = safe(fth.result, default=[]) or [], safe(fi.result, default={}) or {}, safe(fqu.result, default={}) or {}
@@ -584,10 +683,51 @@ def build_all(state):
             want.append((x["code"], x["name"]))
     for r in top[:30]:
         want.append((r["code"], r["name"]))
+    pop = fpop.result() or []
+    for r in pop:
+        want.append((r["code"], r["name"]))
     want = list(dict.fromkeys(want))
     wc = {c: v for c, v in (state.get("whyCache2") or {}).items() if time.time() - v[0] < 86400}
     tgp = safe(tg_refresh, state, default={}) or {}
     why = safe(why_block, want, tgp, wc, default={}) or {}
+
+    # 지금 많이 보는 종목: 순위 변화(30분 전 대비), 테마 이름, 최근 확정 수급
+    pop_hist = {d: v for d, v in (state.get("popHist") or {}).items() if d == day}
+    ph = pop_hist.setdefault(day, [])
+    if pop and is_today and "08:00" <= slot <= "20:00":
+        if ph and ph[-1]["t"] == slot:
+            ph[-1] = {"t": slot, "c": [x["code"] for x in pop]}
+        else:
+            ph.append({"t": slot, "c": [x["code"] for x in pop]})
+    base_pop = next((h for h in reversed(ph) if mins(slot) - mins(h["t"]) >= 30), ph[0] if ph else None)
+    dc = state.get("dealCache") or {}
+    want_deal = [x["code"] for x in pop if (dc.get(x["code"]) or {}).get("chk") != now.strftime("%Y%m%d") + ("1" if now.hour >= 16 else "0")]
+    for c, r in zip(want_deal, pmap(deal_last, want_deal)):
+        if r:
+            r["chk"] = now.strftime("%Y%m%d") + ("1" if now.hour >= 16 else "0")
+            dc[c] = r
+    dc = dict(list(dc.items())[-300:])
+    for i, x in enumerate(pop):
+        x["tags"] = (THEME_TAGS.get(x["code"]) or [])[:2]
+        if base_pop and base_pop is not (ph[-1] if ph else None):
+            x["was"] = base_pop["c"].index(x["code"]) + 1 if x["code"] in base_pop["c"] else None
+        x["deal"] = {k: v for k, v in (dc.get(x["code"]) or {}).items() if k in ("d", "f", "o")} or None
+
+    # 주도 테마 흐름 (5분마다 한 장) + 테마 히스토리
+    tflow = {d: v for d, v in (state.get("themeFlow") or {}).items() if d >= (now - timedelta(days=14)).strftime("%Y%m%d")}
+    tev = {d: v for d, v in (state.get("themeEvents") or {}).items() if d in tflow or d == day}
+    lim_t = (state.get("limitT") or {}).get(day, {}) if is_today else {}
+    if is_today and th and "09:00" <= slot <= "15:35":
+        snaps = tflow.setdefault(day, [])
+        snap = theme_snap(th, why, slot)
+        if snaps and snaps[-1]["t"] == slot:
+            snaps[-1] = snap
+        else:
+            snaps.append(snap)
+        tev[day] = theme_events(snaps, tev.get(day, []), top_all[:60], slot, lim_t)
+    for x in pop:
+        if lim_t.get(x["code"]):
+            x["limitT"] = lim_t[x["code"]]
 
     # 주도주 며칠째
     st_rows = {r["code"]: r for r in top[:15]}
@@ -632,7 +772,8 @@ def build_all(state):
             cal = {"t": time.time(), "events": ev}
 
     korea = {"kospi": kospi, "kosdaq": kosdaq, "top": top, "themes": th, "intraday": intra, "flowHist": flow.get(day, []), "day": day,
-             "why": why, "streaks": streaks, "_fetched": int(time.time())}
+             "why": why, "streaks": streaks, "popular": pop, "themeFlow": tflow.get(day, []), "themeEvents": tev.get(day, []),
+             "limitT": lim_t, "_fetched": int(time.time())}
     extra = {"foreignDays": fdays, "foreignStocks": fst, "calendar": cal.get("events", []), 
              "stocks": fall.result() or []}
     payload = {"korea": korea, "quotes": quotes, "extra": extra, "_fetched": int(time.time()), "_took": round(time.time() - t0, 1)}
@@ -644,7 +785,8 @@ def build_all(state):
     days = dict(sorted(days.items())[-20:])
 
     new_state = {"flow": flow, "days": days, "themeTop": theme_top, "foreignDays": fdays, "foreignStocks": fst, "cal": cal,
-                 "tgPosts": tgp, "tgT": state.get("tgT"), "whyCache2": wc}
+                 "tgPosts": tgp, "tgT": state.get("tgT"), "whyCache2": wc,
+                 "popHist": pop_hist, "dealCache": dc, "themeFlow": tflow, "themeEvents": tev, "limitT": {day: lim_t} if lim_t else {}}
     return payload, new_state
 
 

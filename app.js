@@ -375,7 +375,164 @@
       <div class="links"><a href="#" data-idea-from="${code}">이 종목으로 아이디어 적기 →</a></div>
     </div>`;
   }
+  /* ── 03-1 지금 많이 보는 종목 ── */
+  let popSort = "rank", flowDay = "", flowIdx = null, evFilter = "all", evMore = false, playT = null;
+  let FLOWS = {}, EVS = {};
+  const PAL = ["#6b4ce6", "#e8590c", "#1c7ed6", "#2f9e6e", "#d6336c", "#f59f00", "#0c8599", "#a07cf0", "#5c940d", "#868e96"];
+  const hm = ts => { const d = new Date(ts * 1000); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  function renderPop() {
+    const list = (K && K.popular) || [];
+    $("#popTime").textContent = K && K._fetched ? hm(K._fetched) : "";
+    if (!list.length) { $("#popList").innerHTML = `<div class="empty">조회 순위를 불러오는 중이에요</div>`; $("#popChips").innerHTML = ""; return; }
+    const rows = list.map((x, i) => ({ ...x, rank: i + 1 }));
+    if (popSort === "chg") rows.sort((a, b) => (b.chg ?? -99) - (a.chg ?? -99));
+    if (popSort === "value") rows.sort((a, b) => (b.value || 0) - (a.value || 0));
+    const mv = x => x.was === undefined ? "" : x.was == null ? `<small class="up2">NEW</small>` : x.was > x.rank ? `<small class="up2">▲${x.was - x.rank}</small>` : x.was < x.rank ? `<small class="dn2">▼${x.rank - x.was}</small>` : `<small>-</small>`;
+    const deal = d => d ? `<span class="dl">외 <b class="${cls(d.f)}">${d.f > 0 ? "+" : ""}${nf(d.f)}</b> 기 <b class="${cls(d.o)}">${d.o > 0 ? "+" : ""}${nf(d.o)}</b> <small>${+d.d.slice(4, 6)}.${+d.d.slice(6)}</small></span>` : "";
+    const why = x => K.why && K.why[x.code] ? ` <button class="link" data-why="p:${x.code}">${openWhy === "p:" + x.code ? "접기" : "왜?"}</button>` : "";
+    $("#popList").innerHTML = rows.map(x => `<div class="r"><span class="rk">${x.rank}${mv(x)}</span>
+      <span class="nm">${stockLink(x)}${why(x)}<span class="tg">${x.tags && x.tags.length ? esc(x.tags.join(", ")) : x.mkt}</span>${deal(x.deal)}</span>
+      <span class="v ${cls(x.chg)}">${x.limit ? "상한가" + (x.limitT ? `<small class="sub"> ${x.limitT}</small>` : "") : pct(x.chg, 1)}</span><span class="v">${money(x.value)}</span></div>
+      ${openWhy === "p:" + x.code ? `<div style="grid-column:1/-1">${whyPanel(x.code, x.name)}</div>` : ""}`).join("");
+    const cnt = {};
+    list.forEach(x => { const t = x.tags && x.tags[0]; if (t) cnt[t] = (cnt[t] || 0) + 1; });
+    $("#popChips").innerHTML = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span>${esc(t)}<b>${n}</b></span>`).join("");
+  }
+  $("#popSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; popSort = b.dataset.s; $$("#popSeg button").forEach(x => x.classList.toggle("on", x === b)); renderPop(); };
+
+  /* ── 03-2 주도 테마 흐름 ── */
+  const todayKey = () => (K && K.day) || "";
+  function flowSnaps() {
+    if (!flowDay || flowDay === todayKey()) return (K && K.themeFlow) || FLOWS[todayKey()] || [];
+    return FLOWS[flowDay] || [];
+  }
+  function flowEvents() {
+    if (!flowDay || flowDay === todayKey()) return (K && K.themeEvents) || [];
+    return EVS[flowDay] || [];
+  }
+  function flowPulse(t) {
+    const hist = !flowDay || flowDay === todayKey() ? (K && K.flowHist) || [] : ((ARCH && ARCH[flowDay] && ARCH[flowDay].korea.flowHist) || []);
+    const i = hist.findIndex(h => h.t === t);
+    const j = i >= 0 ? i : hist.reduce((a, h, k) => h.t <= t ? k : a, -1);
+    if (j < 0) return "";
+    const h = hist[j], p = hist[Math.max(0, j - 1)];
+    const one = (m, lab) => { const f = h[m].foreign, o = h[m].inst, df = f - p[m].foreign, dof = o - p[m].inst;
+      return `<span>${lab} 외국인 <b class="${cls(f)}">${f > 0 ? "+" : ""}${nf(f)}억</b>${j ? ` <small class="${cls(df)}">(5분 ${df > 0 ? "+" : ""}${nf(df)})</small>` : ""}, 기관 <b class="${cls(o)}">${o > 0 ? "+" : ""}${nf(o)}억</b>${j ? ` <small class="${cls(dof)}">(${dof > 0 ? "+" : ""}${nf(dof)})</small>` : ""}</span>`; };
+    return `<div class="pulse">${one("kospi", "코스피")}${one("kosdaq", "코스닥")}<span>${h.t} 기준 지수 ${pct(h.kospi.chg)}, ${pct(h.kosdaq.chg)}</span></div>`;
+  }
+  function colorMap(snaps) {
+    const tot = {};
+    snaps.forEach(s => s.th.forEach(x => tot[x.n] = (tot[x.n] || 0) + x.m));
+    const names = Object.keys(tot).sort((a, b) => tot[b] - tot[a]);
+    const m = {}; names.forEach((n, i) => m[n] = PAL[Math.min(i, PAL.length - 1)]);
+    return [m, names];
+  }
+  function renderFlow() {
+    const days = [...new Set([todayKey(), ...Object.keys(FLOWS)])].filter(Boolean).sort().reverse();
+    const sel = $("#flowDay");
+    const want = days.map(d => `<option value="${d}">${dayLabel(d)}${d === todayKey() ? " 오늘" : ""}</option>`).join("");
+    if (sel.dataset.k !== want) { sel.innerHTML = want; sel.dataset.k = want; }
+    sel.value = flowDay || todayKey();
+    const snaps = flowSnaps();
+    if (!snaps.length) {
+      $("#flowBand").innerHTML = ""; $("#flowLegend").innerHTML = ""; $("#flowRange").max = 0;
+      $("#flowNow").innerHTML = `<div class="empty">장중 5분마다 판도를 남깁니다. 아직 기록이 없어요</div>`; renderEvents(); return;
+    }
+    const last = snaps.length - 1, idx = flowIdx == null || flowIdx > last ? last : flowIdx;
+    const [col, names] = colorMap(snaps);
+    // 띠: 시각마다 테마 비중 쌓기
+    const W = 1000, H = 86, cw = W / snaps.length;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
+    snaps.forEach((s, i) => {
+      let y = 0;
+      s.th.forEach(x => { const h = x.sh / 100 * (H - 14); svg += `<rect x="${i * cw}" y="${y}" width="${cw + .5}" height="${h}" fill="${col[x.n]}" opacity="${i === idx ? 1 : .55}"><title>${s.t} ${esc(x.n)} ${x.sh}%</title></rect>`; y += h; });
+      if (s.t.endsWith(":00")) svg += `<text x="${i * cw + 2}" y="${H - 2}" font-size="10" fill="#8b8698">${s.t.slice(0, 2)}시</text>`;
+    });
+    svg += `<rect x="${idx * cw}" y="0" width="${Math.max(cw, 3)}" height="${H - 14}" fill="none" stroke="#1c1a27" stroke-width="2"/></svg>`;
+    $("#flowBand").innerHTML = svg;
+    $("#flowLegend").innerHTML = names.slice(0, 8).map(n => `<span><i style="background:${col[n]}"></i>${esc(n)}</span>`).join("");
+    const r = $("#flowRange"); r.max = last; r.value = idx;
+    const s = snaps[idx], lim = (K && K.limitT) || {};
+    $("#flowNow").innerHTML = `<div class="hd"><div><b>${s.t}</b> <span class="sub">${idx === last && (!flowDay || flowDay === todayKey()) ? "지금" : "지난 흐름"}, 상위 테마 대금 ${nf(s.total)}억</span></div><span class="sub">${idx + 1} / ${snaps.length}</span></div>
+      ${flowPulse(s.t)}
+      ${s.th.map((x, i) => `<div class="ft"><div class="top"><span class="rk">${i + 1}</span><b>${esc(x.n)} <span class="${cls(x.chg)} sub">${pct(x.chg)}</span></b>
+        <span class="bar"><i style="width:${x.sh}%;background:${col[x.n]}"></i></span><span class="v"><b>${x.sh}%</b> ${nf(x.m)}억</span></div>
+        ${x.news ? `<a class="nw" href="${esc(x.news[1])}" target="_blank" rel="noopener">${esc(x.news[0])} <span class="sub">${esc(x.news[2])}</span></a>` : ""}
+        <div class="sts">${x.st.map(([c, n, chg, px, v, l]) => `<span><a href="${stockUrl(c)}" target="_blank" rel="noopener">${esc(n)}</a> <span class="${cls(chg)}">${l ? "상한가" + (lim[c] ? " " + lim[c] : "") : pct(chg)}</span> <span class="sub">${nf(px)}원, ${money(v)}</span></span>`).join("")}</div></div>`).join("")}`;
+    renderEvents();
+  }
+  function goFlow(d) {
+    const n = flowSnaps().length; if (!n) return;
+    const cur = flowIdx == null ? n - 1 : flowIdx;
+    flowIdx = Math.max(0, Math.min(n - 1, cur + d));
+    if (flowIdx === n - 1) flowIdx = null;
+    renderFlow();
+  }
+  $("#flowRange").oninput = e => { const n = flowSnaps().length; flowIdx = +e.target.value >= n - 1 ? null : +e.target.value; renderFlow(); };
+  $("#flowPrev").onclick = () => goFlow(-1);
+  $("#flowNext").onclick = () => goFlow(1);
+  $("#flowDay").onchange = e => { flowDay = e.target.value === todayKey() ? "" : e.target.value; flowIdx = flowDay ? 0 : null; stopPlay(); renderFlow(); };
+  $("#flowBand").onclick = e => {
+    const svg = e.target.closest("svg"); if (!svg) return;
+    const rc = svg.getBoundingClientRect(), n = flowSnaps().length;
+    const i = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - rc.left) / rc.width * n)));
+    flowIdx = i === n - 1 ? null : i; renderFlow();
+  };
+  function stopPlay() { clearInterval(playT); playT = null; $("#flowPlay").textContent = "▶ 재생"; }
+  $("#flowPlay").onclick = () => {
+    if (playT) return stopPlay();
+    flowIdx = 0; renderFlow(); $("#flowPlay").textContent = "■ 멈춤";
+    playT = setInterval(() => { const n = flowSnaps().length; if (flowIdx == null || flowIdx >= n - 1) { flowIdx = null; renderFlow(); return stopPlay(); } goFlow(1); }, 450);
+  };
+  (() => { // 옆으로 밀어서 지난 흐름 보기
+    let x0 = null;
+    const el = $("#flowNow");
+    el.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+    el.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) goFlow(dx > 0 ? -1 : 1); });
+    el.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") x0 = e.clientX; });
+    el.addEventListener("pointerup", e => { if (e.pointerType !== "mouse" || x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 60) goFlow(dx > 0 ? -1 : 1); });
+    document.addEventListener("keydown", e => { if (view !== "radar" || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; if (e.key === "ArrowLeft") goFlow(-1); if (e.key === "ArrowRight") goFlow(1); });
+  })();
+
+  /* ── 03-3 테마 히스토리 ── */
+  const KIND = { rank: "역전", flow: "유입", new: "신규", limit: "상한가", am: "오전 강세" };
+  function evNews(e, snaps) {
+    if (e.code && K && K.why && K.why[e.code] && K.why[e.code].news.length && !K.why[e.code].newsOld && (!flowDay || flowDay === todayKey())) {
+      const n = K.why[e.code].news[0]; return [n.title, n.url, n.src];
+    }
+    if (e.theme) {
+      const s = [...snaps].reverse().find(s => s.t <= e.t && s.th.some(x => x.n === e.theme && x.news));
+      const x = s && s.th.find(x => x.n === e.theme); if (x && x.news) return x.news;
+      const any = snaps.flatMap(s => s.th).find(x => x.n === e.theme && x.news); if (any) return any.news;
+    }
+    return null;
+  }
+  function evRow(e, snaps) {
+    const n = evNews(e, snaps);
+    const jump = snaps.findIndex(s => s.t === e.t);
+    return `<div class="e"><span class="t">${e.t}</span><div><span class="k ${e.k}">${KIND[e.k] || ""}</span>${jump >= 0 ? `<a href="#" data-flowjump="${jump}" style="text-decoration:none">${esc(e.text)}</a>` : esc(e.text)}
+      ${n ? `<a class="nw" href="${esc(n[1])}" target="_blank" rel="noopener">${esc(n[0])} <span>${esc(n[2])}</span></a>` : ""}</div></div>`;
+  }
+  function renderEvents() {
+    const snaps = flowSnaps(), all = flowEvents().slice().reverse();
+    const pick = all.filter(e => e.k !== "am" && (evFilter === "all" || (evFilter === "move" ? ["rank", "flow", "new"].includes(e.k) : e.k === "limit")));
+    $("#evCount").textContent = `${pick.length}건`;
+    const shown = evMore ? pick : pick.slice(0, 8);
+    $("#evList").innerHTML = pick.length ? shown.map(e => evRow(e, snaps)).join("") + (pick.length > 8 ? `<button class="more" id="evMoreBtn">${evMore ? "접기" : `+${pick.length - 8}개 더 보기`}</button>` : "")
+      : `<div class="empty">아직 기록된 변화가 없어요. 순위 역전, 30분 새 500억 넘는 유입, 상한가가 생기면 여기에 쌓입니다</div>`;
+    const am = all.filter(e => e.k === "am");
+    $("#amList").innerHTML = am.length ? am.map(e => evRow(e, snaps)).join("") : `<div class="sub">조건을 채운 종목이 아직 없어요</div>`;
+    const lim = all.filter(e => e.k === "limit");
+    $("#limList").innerHTML = lim.length ? lim.map(e => `<div class="e"><span class="t">${e.t}</span><div>${e.code ? `<a href="${stockUrl(e.code)}" target="_blank" rel="noopener" style="text-decoration:none;font-weight:600">${esc(e.name)}</a>` : ""} <span class="sub">${esc(e.theme || "")}</span></div></div>`).join("") : `<div class="sub">아직 없어요</div>`;
+  }
+  $("#evSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; evFilter = b.dataset.e; evMore = false; $$("#evSeg button").forEach(x => x.classList.toggle("on", x === b)); renderEvents(); };
+  document.addEventListener("click", e => {
+    if (e.target.id === "evMoreBtn") { evMore = !evMore; renderEvents(); return; }
+    const j = e.target.closest("[data-flowjump]");
+    if (j) { e.preventDefault(); stopPlay(); const n = flowSnaps().length; flowIdx = +j.dataset.flowjump === n - 1 ? null : +j.dataset.flowjump; renderFlow(); $("#flowBand").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  });
   function renderRadar() {
+    renderPop(); if (!playT) renderFlow();
     const th = K && Array.isArray(K.themes) ? K.themes : [];
     $("#themes").innerHTML = th.length ? th.slice(0, 10).map((t, i) => {
       const lead = (t.stocks || []).find(s => s.chg > 0);
@@ -769,7 +926,9 @@
   }
   let ARCH = null;
   async function loadHistory() {
-    ARCH = LOCAL ? await fetch("/api/archive").then(r => r.json()).then(j => j.days).catch(() => ({})) : await openEnc("archive.enc", getPw()).then(j => j.days || {}).catch(() => ({}));
+    const A = LOCAL ? await fetch("/api/archive").then(r => r.json()).catch(() => ({})) : await openEnc("archive.enc", getPw()).catch(() => ({}));
+    ARCH = A.days || {}; FLOWS = A.themeFlow || {}; EVS = A.themeEvents || {};
+    if (view === "radar" && K) renderFlow();
     const days = Object.keys(ARCH || {}).sort().reverse();
     $("#daySel").innerHTML = `<option value="">실시간</option>` + days.map(d => `<option value="${d}">${dayLabel(d)} 장마감</option>`).join("");
   }
