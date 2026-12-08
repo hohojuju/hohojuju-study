@@ -368,9 +368,9 @@
     const hist = st && st.last5 ? `<h5>최근 5거래일 거래대금</h5><div class="num" style="font-size:12px">${st.last5.map(([d, v, c]) => `${d.replace("-", ".")} <b>${nf(v)}억</b> <span class="${cls(c)}">${pct(c, 1)}</span>`).join(", ")}</div>` : "";
     const sec = (t, arr, empty, extra = "") => `<h5>${t}${extra}</h5>${arr && arr.length ? arr.map(whyItem).join("") : `<div class="sub">${empty}</div>`}`;
     return `<div class="why">
-      ${sec("기사", w.news, "최근 기사 없음", "<small>네이버, 구글</small>")}
-      ${sec("여의도뉴스", w.yd, "이 종목으로 올라온 글 없음")}
-      ${sec("내 텔레그램", w.tg, "최근 3일 안 언급 없음", w.tgCount ? `<small>구독 채널에서 ${w.tgCount}건, 최근 것부터</small>` : "")}
+      ${sec("기사", w.news, "기사 없음", w.newsOld ? "<small>오늘 기사 없음, 가장 최근 것</small>" : "<small>오늘, 네이버, 구글</small>")}
+      ${sec("여의도뉴스", w.yd, "오늘 이 종목 글 없음")}
+      ${sec("내 텔레그램", w.tg, "오늘 언급 없음", w.tgCount ? `<small>오늘 구독 채널에서 ${w.tgCount}건, 최근 것부터</small>` : "")}
       ${hist}${linkSet(code, name)}
       <div class="links"><a href="#" data-idea-from="${code}">이 종목으로 아이디어 적기 →</a></div>
     </div>`;

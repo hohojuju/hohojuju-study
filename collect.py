@@ -269,11 +269,36 @@ def one_line(text, name=None, n=90):
     return pick
 
 
+ALIAS = {"삼성에스디에스": ["삼성SDS"], "SK하이닉스": ["하이닉스"], "LG에너지솔루션": ["LG엔솔"],
+         "삼성바이오로직스": ["삼성바이오"], "한화에어로스페이스": ["한화에어로"], "HD현대중공업": ["현대중공업"]}
+
+
+def names_of(name):
+    base = re.sub(r"(우|우B|\(전환\))$", "", name) if len(name) > 3 else name
+    return [name] + ([base] if base != name else []) + ALIAS.get(name, []) + ALIAS.get(base, [])
+
+
+def about(name, *texts):
+    """기사 제목이나 요약에 종목 이름(별칭 포함)이 실제로 나오는지"""
+    t = " ".join(texts)
+    return any(n in t for n in names_of(name))
+
+
+def fix_year(mmddhhmm):
+    """연도 없는 'MMDDhhmm' 에 올해를 붙이되, 미래가 되면 작년으로"""
+    nw = now_kst()
+    dt = f"{nw.year}{mmddhhmm}"
+    return dt if dt <= nw.strftime("%Y%m%d%H%M") else f"{nw.year - 1}{mmddhhmm}"
+
+
 def naver_news(code, name):
     out = []
     for blk in getj(f"{NAVER}/news/stock/{code}?pageSize=5&page=1") or []:
         for it in blk.get("items", []):
-            out.append({"src": it.get("officeName") or "네이버", "title": clean(it.get("title")), "line": one_line(clean(it.get("body")), name),
+            title, body = clean(it.get("title")), clean(it.get("body"))
+            if not about(name, title, body):
+                continue
+            out.append({"src": it.get("officeName") or "네이버", "title": title, "line": one_line(body, name),
                         "dt": it.get("datetime") or "", "url": f"https://n.news.naver.com/mnews/article/{it.get('officeId')}/{it.get('articleId')}"})
     return out
 
@@ -281,7 +306,7 @@ def naver_news(code, name):
 def google_news(code, name):
     xml = get(f"https://news.google.com/rss/search?q={urllib.parse.quote(chr(34) + name + chr(34))}+when:3d&hl=ko&gl=KR&ceid=KR:ko")
     out = []
-    for m in list(re.finditer(r"<item>(.*?)</item>", xml, re.S))[:6]:
+    for m in list(re.finditer(r"<item>(.*?)</item>", xml, re.S))[:12]:
         it = m.group(1)
         g = lambda tag: html.unescape((re.search(f"<{tag}[^>]*>(.*?)</{tag}>", it, re.S) or [None, ""])[1])
         title, srcn = g("title"), clean(g("source"))
@@ -291,7 +316,8 @@ def google_news(code, name):
             dt = datetime.strptime(g("pubDate"), "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=timezone.utc).astimezone(KST).strftime("%Y%m%d%H%M")
         except ValueError:
             dt = ""
-        out.append({"src": srcn or "구글 뉴스", "title": title, "line": "", "dt": dt, "url": g("link")})
+        if about(name, title):
+            out.append({"src": srcn or "구글 뉴스", "title": title, "line": "", "dt": dt, "url": g("link")})
     return out
 
 
@@ -302,13 +328,13 @@ def yeouido(code, name):
         b = m.group(2)
         g = lambda c: clean((re.search(f'class="{c}"[^>]*>(.*?)</div>', b, re.S) or [None, ""])[1])
         tm = re.search(r"(\d{2})\.(\d{2}) (\d{2}):(\d{2})", b)
-        dt = f"{now_kst().year}{tm[1]}{tm[2]}{tm[3]}{tm[4]}" if tm else ""
+        dt = fix_year(f"{tm[1]}{tm[2]}{tm[3]}{tm[4]}") if tm else ""
         src = clean((re.search(r'class="srcl"[^>]*>(.*?)</span>', b, re.S) or [None, ""])[1]).replace("↗", "").strip()
         out.append({"src": src or "여의도뉴스", "title": g("tt"), "line": one_line(g("sm"), name), "dt": dt,
                     "url": "https://yeouidonews.com" + m.group(1).replace("/go/", "/p/"), "_hit": name in (g("tt") + g("sm"))})
-    cut = (now_kst() - timedelta(days=3)).strftime("%Y%m%d%H%M")
-    out = [x for x in out if x["dt"] >= cut]
-    out.sort(key=lambda x: (x.pop("_hit"), x["dt"]), reverse=True)
+    today = now_kst().strftime("%Y%m%d")
+    out = [x for x in out if x.pop("_hit") and x["dt"][:8] == today]  # 오늘 올라온, 이 종목 이름이 나오는 글만
+    out.sort(key=lambda x: x["dt"], reverse=True)
     return out[:4]
 
 
@@ -347,7 +373,11 @@ def why_news(c, n):
             seen.add(key)
             news.append(it)
     news.sort(key=lambda x: x["dt"], reverse=True)
-    return {"news": news[:6], "yd": yd or []}
+    today = now_kst().strftime("%Y%m%d")
+    todays = [x for x in news if x["dt"][:8] == today]
+    if todays:
+        return {"news": todays[:8], "yd": yd or []}
+    return {"news": news[:3], "yd": yd or [], "newsOld": True}  # 오늘 기사가 없으면 가장 최근 3개만, 화면에 표시
 
 
 def why_block(codes_names, tg_posts, cache, fresh=600, cap=40):
@@ -362,13 +392,14 @@ def why_block(codes_names, tg_posts, cache, fresh=600, cap=40):
     out = {}
     for c, n in codes_names:
         base = (cache.get(c) or [0, {"news": [], "yd": []}])[1]
-        rx, hits = name_re(n), []
+        rxs, hits = [name_re(x) for x in names_of(n)], []
+        today_utc = (now_kst().replace(hour=0, minute=0, second=0) - timedelta(hours=9)).strftime("%Y-%m-%dT%H:%M:%S")
         for post, (dt, text) in tg_posts.items():
-            if rx.search(text):
+            if dt >= today_utc and any(rx.search(text) for rx in rxs):  # 오늘(한국 시간) 올라온 글만
                 ch = post.split("/")[0]
                 hits.append({"src": TG_CHANNELS.get(ch, ch), "line": one_line(text, n), "dt": dt, "url": "https://t.me/" + post})
         hits.sort(key=lambda x: x["dt"], reverse=True)
-        out[c] = {"news": base["news"], "yd": base["yd"], "tg": hits[:6], "tgCount": len(hits)}
+        out[c] = {"news": base["news"], "yd": base["yd"], "newsOld": base.get("newsOld", False), "tg": hits[:6], "tgCount": len(hits)}
     return out
 
 
@@ -554,7 +585,7 @@ def build_all(state):
     for r in top[:30]:
         want.append((r["code"], r["name"]))
     want = list(dict.fromkeys(want))
-    wc = {c: v for c, v in (state.get("whyCache") or {}).items() if time.time() - v[0] < 86400}
+    wc = {c: v for c, v in (state.get("whyCache2") or {}).items() if time.time() - v[0] < 86400}
     tgp = safe(tg_refresh, state, default={}) or {}
     why = safe(why_block, want, tgp, wc, default={}) or {}
 
@@ -613,7 +644,7 @@ def build_all(state):
     days = dict(sorted(days.items())[-20:])
 
     new_state = {"flow": flow, "days": days, "themeTop": theme_top, "foreignDays": fdays, "foreignStocks": fst, "cal": cal,
-                 "tgPosts": tgp, "tgT": state.get("tgT"), "whyCache": wc}
+                 "tgPosts": tgp, "tgT": state.get("tgT"), "whyCache2": wc}
     return payload, new_state
 
 
