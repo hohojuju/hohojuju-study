@@ -2,7 +2,7 @@ name: update
 
 on:
   schedule:
-    - cron: "*/10 0-6 * * 1-5"   # 한국 시간 평일 09:00 ~ 15:59, 10분마다 (GitHub가 자주 건너뜀, 아래 이어달리기가 실제로 돌림)
+    - cron: "*/10 0-6 * * 1-5"   # 예비용. GitHub가 자주 건너뛰어서 실제로는 아래 이어달리기가 24시간 돌림
     - cron: "40,50 23 * * 0-4"   # 한국 시간 평일 08:40, 08:50 이어달리기 출발
     - cron: "17 7-23 * * 1-5"    # 장 마감 뒤에는 한 시간마다 (미국장, 외국인 확정치)
     - cron: "17 */3 * * 0,6"     # 주말 3시간마다
@@ -58,11 +58,17 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: 장중이면 다음 갱신 예약
+      - name: 다음 갱신 예약 (장중 8분, 장 밖 50분 뒤. 사슬이 끊기지 않아 컴퓨터가 꺼져도 계속 돎)
         run: |
           hm=$(TZ=Asia/Seoul date +%H%M); dow=$(TZ=Asia/Seoul date +%u)
-          if [ "$dow" -gt 5 ] || [ "$hm" -lt 0830 ] || [ "$hm" -ge 1545 ]; then echo "장 밖이라 쉼"; exit 0; fi
-          sleep 480
+          if [ "$dow" -le 5 ] && [ "$hm" -ge 0830 ] && [ "$hm" -lt 1545 ]; then wait=480; else
+            wait=3000
+            if [ "$dow" -le 5 ] && [ "$hm" -lt 0850 ]; then
+              open=$(TZ=Asia/Seoul date -d "today 08:50" +%s); left=$(( open - $(date +%s) ))
+              if [ "$left" -gt 60 ] && [ "$left" -lt "$wait" ]; then wait=$left; fi
+            fi
+          fi
+          echo "$wait초 뒤 다음 갱신"; sleep $wait
           busy=$(gh run list --workflow update.yml --json status,databaseId -q "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"waiting\" or .status==\"pending\" or (.status==\"in_progress\" and .databaseId > ${{ github.run_id }}))] | length")
           if [ "$busy" -gt 0 ]; then echo "더 새 갱신이 이미 있음 (그쪽이 이어 감)"; exit 0; fi
           gh workflow run update.yml --ref ${{ github.ref_name }}
